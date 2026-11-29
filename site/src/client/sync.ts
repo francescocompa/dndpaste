@@ -4,7 +4,7 @@
  * check your links again on each visit.
  */
 import { allCodes } from "../codelist.ts";
-import { joinReads, keepTable, merge, readText } from "../yours.ts";
+import { joinReads, keepTable, merge, offKeys, readText } from "../yours.ts";
 import type { Merged, Names, SourceRec, Switches } from "../yours.ts";
 import { fetchLink, folderFile, LinkError, linkName, MAX_BYTES, parseLink } from "./github.ts";
 import { getSwitches, listSources, putSource } from "./sourcestore.ts";
@@ -119,7 +119,7 @@ export async function editorNames(n: Names): Promise<Merged | null> {
 
 /** The merge, or null when nothing differs from the built-in names (no sources, every switch on). */
 export function mergeOrNull(n: Names, sources: readonly SourceRec[], sw: Switches): Merged | null {
-  const plain = sw.builtin && !sw.offBooks.length && !sw.offPairs.length && !sources.some((s) => s.on);
+  const plain = sw.builtin && !offKeys(sw).length && !sources.some((s) => s.on);
   return plain ? null : merge(n, sources, sw);
 }
 

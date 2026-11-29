@@ -705,8 +705,6 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 .srcp .sh .grow { flex: 1; }
 .srcp .sh .gby { font: 12.5px/1 var(--sans); color: var(--mute); }
 /* D267: Kinds splits every row by kind; a pressed chip like the segments' on state. */
-.srcp .kbtn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 7px; background: none; color: var(--mute); font: 13px/1 var(--sans); cursor: pointer; white-space: nowrap; }
-.srcp .kbtn.on { background: var(--chip); color: var(--fg); font-weight: 600; border-color: transparent; }
 .srcp .wdot { width: 6px; height: 6px; border-radius: 50%; background: var(--err); margin-left: 2px; display: inline-block; }
 .srcp .lh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0 8px; border-bottom: 1px solid var(--rule); }
 .srcp .lh .muted { font-size: 12.5px; }
@@ -720,7 +718,7 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 /* Group by Source: a row per source, the SRD names last. Same build as a book row: name, then the switch on the right,
    the small lines under it (his pin, D266). */
 .srcp .srow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 12px 10px 12px 0; border-bottom: 1px solid var(--rule); align-items: center; }
-.srcp .srow > .meta, .srcp .srow > .stat, .srcp .srow > .ferr, .srcp .srow > .kds, .srcp .srow > .bkst, .srcp .srow > .hint { grid-column: 1 / -1; }
+.srcp .srow > .meta, .srcp .srow > .stat, .srcp .srow > .ferr, .srcp .srow > .nc, .srcp .srow > .bkst, .srcp .srow > .hint { grid-column: 1 / -1; }
 .srcp .nm { display: flex; align-items: center; gap: 7px; font: 600 13.5px/1.3 var(--mono); min-width: 0; }
 .srcp .nm svg.i { color: var(--mute); }
 .srcp .nm .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -739,26 +737,47 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 .srcp .upop .popb { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: min(300px, 80vw); padding: 9px 11px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--fg); font: 12.5px/1.5 var(--sans); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
 .srcp .upop .popb code { font: 0.92em/1 var(--mono); }
 /* D267: a row's kinds, each with its switch. */
-.srcp .kds { display: grid; padding: 4px 0 0 0; }
-.srcp .kd { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 5px 0 5px 14px; border-top: 1px dashed var(--rule); font: 13px/1.4 var(--sans); }
-.srcp .kd small { color: var(--mute); font: 12px/1.4 var(--mono); }
-.srcp .kd.off .t, .srcp .kd.off small { color: var(--mute); opacity: 0.6; }
-.srcp .c3 .brow > .kds { grid-column: 1 / -1; }
 
 /* Group by Book: switches keep clear of the column edge (his spacing pin, D254). */
-.srcp .c3 .bgrp { border-bottom: 1px solid var(--rule); }
-.srcp .c3 .gh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 10px 12px 0; font: 13.5px/1.4 var(--sans); }
-.srcp .c3 .ghb { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-.srcp .c3 .gh .chev { color: var(--mute); display: inline-flex; }
-.srcp .c3 .gh b { font-weight: 600; }
-.srcp .c3 .gh .st { font: 12.5px/1.4 var(--sans); color: var(--mute); margin-left: 8px; }
-.srcp .c3 .gh > .tgb { grid-row: 1 / span 2; grid-column: 2; }
-.srcp .c3 .gh small { grid-column: 1; padding-left: 27px; font: 12px/1.4 var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.srcp .c3 .bks { padding: 0 0 10px 28px; }
-.srcp .c3 .brow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 7px 10px 7px 0; border-top: 1px solid var(--rule); font: 13.5px/1.4 var(--sans); }
-.srcp .c3 .brow small { color: var(--mute); font: 12px/1.4 var(--mono); }
-.srcp .c3 .brow > .tgb { grid-row: 1 / span 2; grid-column: 2; }
-.srcp .c3 .brow.off .t { color: var(--mute); }
+
+/* Group by: three chips, each on or off, dragged to set the nesting order (D380). */
+.srcp .gcs { display: inline-flex; align-items: center; gap: 2px; }
+.srcp .gc { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px 5px 5px; border: 1px solid var(--rule); border-radius: 7px; background: none; color: var(--mute); font: 13px/1 var(--sans); cursor: grab; white-space: nowrap; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.srcp .gc svg.i { width: 14px; height: 14px; opacity: 0.55; }
+.srcp .gc.on { background: var(--chip); color: var(--fg); font-weight: 600; border-color: transparent; }
+.srcp .gc.drag { cursor: grabbing; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); border-color: var(--acc); }
+.srcp .gsep { display: inline-flex; color: var(--mute); opacity: 0.6; }
+.srcp .gsep svg.i { width: 12px; height: 12px; }
+/* The search: a field, tag chips, the count and Turn all on / off (D383). */
+.srcp .find { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.srcp .fq { position: relative; flex: 1 1 220px; display: flex; min-width: 0; }
+.srcp .fq > svg.i { position: absolute; left: 9px; top: 50%; translate: 0 -50%; width: 14px; height: 14px; color: var(--mute); pointer-events: none; }
+.srcp .fq .in { padding-left: 29px; font-size: 13.5px; }
+.srcp .tgs { display: flex; gap: 4px; flex-wrap: wrap; }
+.srcp .tg { padding: 5px 9px; border: 1px solid var(--rule); border-radius: 999px; background: none; color: var(--mute); font: 12.5px/1 var(--sans); cursor: pointer; white-space: nowrap; }
+.srcp .tg.on { background: var(--acc); border-color: var(--acc); color: var(--accfg); font-weight: 600; }
+.srcp .fres { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--rule); font: 12.5px/1.4 var(--sans); color: var(--mute); margin: 0; }
+.srcp .fres .grow { flex: 1; }
+/* The rows, nested by the chips that are on (D380). */
+.srcp .nd { border-bottom: 1px solid var(--rule); }
+.srcp .nc { padding-left: 24px; }
+.srcp .nc .nd { border-bottom: 0; border-top: 1px dashed var(--rule); }
+.srcp .srow > .nc { padding-left: 24px; margin-top: 4px; }
+.srcp .nh { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 9px 10px 9px 0; font: 13.5px/1.4 var(--sans); }
+.srcp .nc .nh { padding: 6px 10px 6px 0; }
+.srcp .nb { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.srcp button.nb { cursor: pointer; }
+.srcp .nb .chev, .srcp .nb .ic { display: inline-flex; color: var(--mute); padding-top: 1px; }
+.srcp .nt { display: grid; min-width: 0; }
+.srcp .nt b { font-weight: 600; }
+.srcp .nt small { color: var(--mute); font: 12px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srcp .nd.cat > .nh .nt small:first-of-type { font-family: var(--sans); font-size: 12.5px; }
+.srcp .nd.off > .nh .t, .srcp .nd.off > .nh small { color: var(--mute); }
+.srcp .nd.off > .nh .t { opacity: 0.75; }
+.srcp .ex { display: inline-flex; padding: 2px; margin: -2px 0 -2px -4px; border: 0; background: none; color: var(--mute); cursor: pointer; border-radius: 4px; }
+/* A book's Homebrew tag, a switch of its own (D382). */
+.srcp .hbt { padding: 3px 8px; border: 1px dashed var(--rule); border-radius: 999px; background: none; color: var(--mute); font: 11.5px/1 var(--sans); cursor: pointer; white-space: nowrap; }
+.srcp .hbt.on { border-style: solid; border-color: var(--src, var(--acc)); color: var(--fg); background: color-mix(in srgb, var(--acc) 10%, transparent); }
 
 /* The names format, folded at the bottom (D247, D252). */
 .srcp .docs { padding-top: 22px; }
@@ -803,8 +822,11 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
   .srcp .drop { flex-direction: column; align-items: stretch; text-align: left; }
   .srcp .sh { flex-wrap: wrap; }
   .srcp .sh h2 { flex-basis: 100%; }
-  .srcp .sh .grow, .srcp .sh .gby { display: none; }
-  .srcp .sh .seg { flex: 1; }
-  .srcp .c3 .bks { padding-left: 0; }
+  .srcp .sh .grow { display: none; }
+  .srcp .sh .gcs { flex: 1; }
+  .srcp .nc, .srcp .srow > .nc { padding-left: 12px; }
+  .srcp .nh { grid-template-columns: minmax(0, 1fr) auto; }
+  .srcp .nh > .hbt { grid-column: 1; grid-row: 2; justify-self: start; margin-left: 22px; }
+  .srcp .nh > .tgb { grid-column: 2; grid-row: 1 / span 2; }
   .srcp .fb, .srcp .fin { padding-left: 0; }
 }
