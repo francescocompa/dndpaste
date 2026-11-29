@@ -212,7 +212,9 @@ const stateOf = (as: readonly Atom[]): "on" | "off" | "mix" => {
   return on === as.length ? "on" : on === 0 ? "off" : "mix";
 };
 const namesIn = (as: readonly Atom[]) => as.reduce((a, x) => a + x.n, 0);
-const isOpen = (v: View, n: Node) => (n.type !== "cat" || filtering(v)) !== v.flips.has(n.id);
+/** A row opened or folded against its default; while searching, apart from the plain list (all open then). */
+export const flipKey = (v: View, id: string): string => `${filtering(v) ? "?" : ""}${id}`;
+const isOpen = (v: View, n: Node) => (n.type !== "cat" || filtering(v)) !== v.flips.has(flipKey(v, n.id));
 const sourceIcon = (v: View, id: string) => {
   const s = v.sources.find((x) => x.id === id);
   return !s ? "database" : s.type === "file" ? "file" : s.type === "folder" || s.link?.kind === "folder" ? "folder" : "link";

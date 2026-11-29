@@ -141,7 +141,7 @@ const laidPreset = async (x, name, rows, edition = '2024') => {
 const HOMEBREW = 'Spell: Moonbeam Lance|MYHB [2; Druid, Ranger]\nSpell: Ember Ward|MYHB [cantrip; Wizard]\nFeat: Lucky Streak|MYHB [Origin]\n' +
   'Subclass: Oath of Ash|MYHB [Paladin]\nItem: Lantern of Echoes|MYHB\nFeature: Ember Gift|MYHB [Spark, Flare]\nClass: Gunslinger|MYTR\n' +
   'Option: Ember Lance|MYHB [Eldritch Invocations]\nFeat: Fey Sentinel [General; INT, WIS, CHA]\nSpellz: Not a kind\n'
-const SRC_DB = 'dndpaste-sources', SRC_SUMMARY = 'dndpaste.sources', SRC_LENS = 'dndpaste.sources.lens'
+const SRC_DB = 'dndpaste-sources', SRC_SUMMARY = 'dndpaste.sources', SRC_LENS = 'dndpaste.sources.lens', SRC_GROUP = 'dndpaste.sources.group'
 const srcCount = () => { try { return JSON.parse(localStorage.getItem(SRC_SUMMARY) || 'null')?.n || 0 } catch { return 0 } }
 // Drops a file on a /sources page's drop zone (this page's, or an iframe's) the way a real drop does.
 const srcDrop = (doc, text, name = 'homebrew.txt') => {
@@ -162,7 +162,7 @@ const srcClear = async (x, name) => {
       t.oncomplete = t.onerror = () => { db.close(); resolve() }
     }
   })
-  try { localStorage.removeItem(SRC_SUMMARY); localStorage.removeItem(SRC_LENS) } catch { /* storage blocked */ }
+  try { localStorage.removeItem(SRC_SUMMARY); localStorage.removeItem(SRC_LENS); localStorage.removeItem(SRC_GROUP) } catch { /* storage blocked */ }
   return reloadOnce(name)
 }
 // /sources with the homebrew file added (and nothing else). `fresh` clears first, so the add message shows.
@@ -182,7 +182,7 @@ const srcIdb = (mode, fn) => new Promise((resolve) => {
 })
 // Only the test file is added or replaced: any other source (his data folder link) stays as it is.
 const srcAdd = async (x, name, fresh) => {
-  await x.waitFor('.srcp .list .srow, .srcp .list .bgrp, .srcp .list .empty', 6000)
+  await x.waitFor('.srcp .list .srow, .srcp .list .nd, .srcp .list .empty', 6000)
   const hb = (await srcIdb('readonly')).filter((r) => r.name === 'homebrew.txt')
   const said = /Added homebrew\.txt/.test(document.querySelector('.srcp .addout')?.textContent || '')
   if (hb.length === 1 && (!fresh || said)) return
@@ -194,12 +194,32 @@ const srcAdd = async (x, name, fresh) => {
   await x.waitFor('.srcp .addout .done', 4000)
   await x.sleep(200)
 }
-const srcLens = async (x, lens, split = false) => {
-  const b = document.querySelector(`.srcp [data-lens="${lens}"]`)
-  if (b && b.getAttribute('aria-checked') !== 'true') { b.click(); await x.sleep(150) }
-  const k = document.querySelector('.srcp [data-split]')
-  if (k && (k.getAttribute('aria-pressed') === 'true') !== split) { k.click(); await x.sleep(150) }
+// D380: the Group by chips as `book,-source,-kind` (order, and - for off). Stored, then one reload so the page reads it.
+const srcGroups = async (x, key, name) => {
+  const now = [...document.querySelectorAll('.srcp .gcs [data-dim]')].map((b) => `${b.getAttribute('aria-pressed') === 'true' ? '' : '-'}${b.dataset.dim}`).join(',')
+  if (now === key) return false
+  try { localStorage.setItem(SRC_GROUP, key) } catch { /* storage blocked */ }
+  return reloadOnce(name)
 }
+const srcLens = (x, lens, split = false, name = `lens-${lens}-${split}`) => srcGroups(x, lens === 'source' ? (split ? 'source,kind,-book' : 'source,-book,-kind') : (split ? 'book,kind,-source' : 'book,-source,-kind'), name)
+// A row opened by its id (data-open), once.
+const srcOpen = async (x, id) => {
+  const b = document.querySelector(`.srcp [data-open="${id}"]`)
+  if (b && b.getAttribute('aria-expanded') !== 'true') { b.click(); await x.sleep(150) }
+}
+// D383: the search as typed, and the tag chips on.
+const srcFind = async (x, q, tags = []) => {
+  const f = document.querySelector('#src-find'); if (!f) return
+  for (const t of document.querySelectorAll('.srcp [data-tag]')) if ((t.getAttribute('aria-pressed') === 'true') !== tags.includes(t.dataset.tag)) t.click()
+  const g = document.querySelector('#src-find')
+  if (g.value !== q) { g.focus(); g.value = q; g.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' })) }
+  await x.sleep(150)
+}
+// D385: a made-up token for the review only (it is not a real one; GitHub refuses it). Every other M10 setup removes it.
+const TEST_TOKEN = 'github_pat_REVIEWONLY0000000000000000000000000000'
+const TOKEN_KEY = 'dndpaste.github.token'
+const dropTestToken = () => { try { if (localStorage.getItem(TOKEN_KEY) === TEST_TOKEN) { localStorage.removeItem(TOKEN_KEY); return true } } catch { /* storage blocked */ } return false }
+const srcWay = async (x, way) => { document.querySelector(`.srcp [data-way="${way}"]`)?.click(); await x.sleep(100) }
 // The editor with the homebrew source: read by the site's own yours.js and stored the way /sources stores it, then one
 // reload (the form reads sources at load). No hidden /sources frame: the dev CSP's frame-src blocks it.
 const edHomebrew = async (x, name) => {
@@ -520,11 +540,60 @@ uiReview.config({
     'src-bybook': async (x) => {
       await srcHomebrew(x, 'src-bybook'); await srcLens(x, 'book')
       // "Other books" open (MYHB and MYTR are codes the site doesn't know), so a category switch and book rows show.
-      const hb = document.querySelector('.srcp .ghb[data-cat="Other books"]')
-      if (hb && hb.getAttribute('aria-expanded') !== 'true') { hb.click(); await x.sleep(150) }
+      await srcOpen(x, '/c:Homebrew')
     },
     // D267: Group by Source with Kinds on.
     'src-split': async (x) => { await srcHomebrew(x, 'src-split'); await srcLens(x, 'source', true); document.querySelector('.srcp [data-remove-no]')?.click() },
+    // M10 site-b (D380–D387): Group by chips, the Homebrew tag, the search, the GitHub token.
+    'm10-chips': async (x) => {
+      if (dropTestToken() && reloadOnce('m10-chips')) return
+      await srcHomebrew(x, 'm10-chips'); if (await srcGroups(x, 'book,-source,-kind', 'm10-chips-g')) return
+      await srcFind(x, '')
+    },
+    'm10-nest': async (x) => { dropTestToken(); await srcHomebrew(x, 'm10-nest'); if (await srcGroups(x, 'source,kind,-book', 'm10-nest-g')) return; await srcFind(x, '') },
+    'm10-deep': async (x) => {
+      dropTestToken(); await srcHomebrew(x, 'm10-deep'); if (await srcGroups(x, 'kind,book,-source', 'm10-deep-g')) return
+      await srcFind(x, ''); await srcOpen(x, '/k:spells/c:Homebrew')
+    },
+    'm10-flat': async (x) => { dropTestToken(); await srcHomebrew(x, 'm10-flat'); if (await srcGroups(x, '-book,-source,-kind', 'm10-flat-g')) return; await srcFind(x, '') },
+    'm10-hb': async (x) => {
+      dropTestToken(); await srcHomebrew(x, 'm10-hb'); if (await srcGroups(x, 'book,-source,-kind', 'm10-hb-g')) return
+      await srcFind(x, ''); await srcOpen(x, '/c:Homebrew')
+      document.querySelector('.srcp [data-hb="MYHB"]')?.scrollIntoView({ block: 'center' })
+    },
+    'm10-find': async (x) => {
+      dropTestToken(); await srcHomebrew(x, 'm10-find'); if (await srcGroups(x, 'book,-source,-kind', 'm10-find-g')) return
+      await srcFind(x, 'hand')
+    },
+    'm10-tags': async (x) => {
+      dropTestToken(); await srcHomebrew(x, 'm10-tags'); if (await srcGroups(x, 'book,-source,-kind', 'm10-tags-g')) return
+      await srcFind(x, '', ['Core', 'Homebrew'])
+    },
+    'm10-token': async (x) => {
+      if (dropTestToken() && reloadOnce('m10-token')) return
+      await x.waitFor('.srcp .add'); await srcWay(x, 'link')
+      const d = document.querySelector('.srcp details.tok'); if (d) d.open = true
+    },
+    'm10-token-saved': async (x) => {
+      await x.waitFor('.srcp .add')
+      try { if (localStorage.getItem(TOKEN_KEY) !== TEST_TOKEN) { localStorage.setItem(TOKEN_KEY, TEST_TOKEN); if (reloadOnce('m10-token-saved')) return } } catch { /* storage blocked */ }
+      await srcWay(x, 'link')
+      const d = document.querySelector('.srcp details.tok'); if (d) d.open = true
+    },
+    // The limit's message, from a made-up GitHub answer: fetch answers 403 with the limit used up, for this one add.
+    'm10-limit': async (x) => {
+      if (dropTestToken() && reloadOnce('m10-limit')) return
+      await x.waitFor('.srcp .add'); await srcWay(x, 'link')
+      const real = window.fetch
+      window.fetch = async (u, init) => String(u).startsWith('https://api.github.com/')
+        ? new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 1800) } })
+        : real(u, init)
+      try {
+        const f = document.querySelector('#src-link'); f.value = 'https://github.com/someone/homebrew'
+        document.querySelector('.srcp form.way-link').requestSubmit()
+        await x.waitFor('.srcp .addout .ferr', 4000)
+      } finally { window.fetch = real }
+    },
     'src-unread': async (x) => {
       await srcHomebrew(x, 'src-unread'); await srcLens(x, 'source')
       const d = document.querySelector('.srcp .upop'); if (d) d.open = true
@@ -595,11 +664,11 @@ uiReview.config({
     'codes-pl': async (x) => { await x.waitFor('table.ctab thead .srt'); const q = document.querySelector('#cq'); q.value = 'Lamordia'; q.dispatchEvent(new Event('input', { bubbles: true })); await x.sleep(150) },
     'ed-own-ability': async (x) => { if (await edHomebrew(x, 'ed-own-ability')) await acSetup(x, 'ed-own-ability', 'Rules: 2024\nClasses: Warlock 4\n\nL4 Warlock\nFeat: Fey Sentinel [') },
     'src-format-plain': async (x) => {
-      await x.waitFor('.srcp .list .srow, .srcp .list .bgrp, .srcp .list .empty', 6000)
+      await x.waitFor('.srcp .list .srow, .srcp .list .nd, .srcp .list .empty', 6000)
       document.querySelector('#names-format').open = true; document.querySelector('#format-plain').open = true
       document.querySelector('#format-plain').scrollIntoView({ block: 'start' })
     },
-    'src-top': async (x) => { await x.waitFor('.srcp .list .srow, .srcp .list .bgrp, .srcp .list .empty', 6000); window.scrollTo(0, 0) },
+    'src-top': async (x) => { await x.waitFor('.srcp .list .srow, .srcp .list .nd, .srcp .list .empty', 6000); window.scrollTo(0, 0) },
     'form-drop': async (x) => {
       await x.waitFor('form.pform textarea.src')
       const dt = new DataTransfer(); dt.items.add(new File(['Shigen\n'], 'shigen.dndpaste', { type: 'text/plain' }))

@@ -8,7 +8,7 @@ import { esc, icon } from "../render.ts";
 import { builtinBookKinds, counts } from "../yours.ts";
 import type { Names, SourceRec, Switches } from "../yours.ts";
 import { NO_SWITCHES } from "../yours.ts";
-import { DEFAULT_GROUPS, groupsKey, listHtml, readGroups, setResults, toggleHomebrew, toggleNode, treeHtml } from "../sourcesview.ts";
+import { DEFAULT_GROUPS, flipKey, groupsKey, listHtml, readGroups, setResults, toggleHomebrew, toggleNode, treeHtml } from "../sourcesview.ts";
 import type { Dim, Group, Tag, View } from "../sourcesview.ts";
 import { AddError, fromFile, fromFolder, fromLink, recheck } from "./sync.ts";
 import { getToken, isToken, setToken } from "./github.ts";
@@ -221,7 +221,8 @@ function start(): void {
       draw();
     } else if (d.all) await saveSwitches(setResults(view, d.all === "on"));
     else if (d.open) {
-      if (v.flips.has(d.open)) v.flips.delete(d.open); else v.flips.add(d.open);
+      const k = flipKey(view, d.open);
+      if (v.flips.has(k)) v.flips.delete(k); else v.flips.add(k);
       draw();
     } else if (d.sw) await saveSwitches(toggleNode(view, d.sw));
     else if (d.hb) await saveSwitches(toggleHomebrew(view, d.hb));
