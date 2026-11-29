@@ -141,7 +141,7 @@ L<n> <Class>                   level block, n = character level
 - [x] T8.5 Evaluate (no build) an opt-in strict rules toggle + final score totals: what it would check, what the checker
   already gives, cost, risks to the open-format stance · Done when: a short write-up and his call, logged as a decision.
 
-### M9 — Editor round 2: backgrounds, gear, masteries, feat bonuses (D334; scoped D335–D337) · ⏳ built and merged 04734be; release 0.12.0 + deploy next · size M/L
+### M9 — Editor round 2: backgrounds, gear, masteries, feat bonuses (D334; scoped D335–D337) · ✅ released 0.12.0 2026-11-22 (b7714ef, deployed) · size M/L
 Workers: **lib** (T9.4 format + T9.5 library, Opus@high, ids D340–D349) ∥ **site-a** (T9.0, T9.1, T9.2, T9.4 bug, Opus@high,
 ids D350–D359); then **site-b** (T9.3, T9.4 and T9.5 site side, after lib and site-a merge, ids D360–D369); then release 0.12.0.
 - [x] T9.0 Split `form.js` (D335): the autocomplete and popovers into their own module, loaded on first editor focus, checked as
@@ -164,6 +164,17 @@ ids D350–D359); then **site-b** (T9.3, T9.4 and T9.5 site side, after lib and 
   you buy with it.
 - ⚑ Open (Francesco, 2026-11-22, r2 note): Classes should update itself when a level block is removed.
   Not in site-b's brief: the overseer's call.
+
+### M10 — Notes after 0.12.0 (D371) · ⏳ two workers · size M/L
+Workers on the Mac (both need /ui-review in the browser): **site-a** (T10.1–T10.3, ids D372–D379) ∥ **site-b** (T10.4–T10.7,
+ids D380–D389). Both touch `site/src/yours.ts`: site-b merges second and keeps both sides.
+- [ ] T10.1 Gear (or any key) after a scores list no longer opens the Ability scores menu (`acScore` reset in `ac.ts`) · Done when: regression test, site tests.
+- [ ] T10.2 /sources has "Go back" to the build; returning keeps the build loaded, no Restore offer · Done when: built, site tests, /ui-review approved.
+- [ ] T10.3 Classes from your own sources (Demon Hunter, `WoW`) in both Start a build pickers, laid out like a table class · Done when: tested with the WoW homebrew file, site tests, /ui-review approved.
+- [ ] T10.4 Group by: Book, Source, Kind chips, each on/off, drag to order, flat when all off · Done when: built, site tests, /ui-review approved (phone too).
+- [ ] T10.5 Homebrew tag on add (unknown code or homebrew repo link) with a per-book switch · Done when: built, site tests.
+- [ ] T10.6 Search field (name, code) + tag chips + Turn all on/off · Done when: built, site tests, /ui-review approved.
+- [ ] T10.7 Optional GitHub token, browser only, sent only to api.github.com; rate-limit message names it · Done when: built, site tests, fresh-eyes on token handling.
 
 ### Later
 - My-spellbook export (was M3, L5.5 / A-03): copy `dist/dndpaste.umd.cjs`, `levelGains`/`timelinePicks` → AST → `emit`. Moved here by D74: My Spellbook went independent (cf-D1986), so it is that repo's call (ms-D176).

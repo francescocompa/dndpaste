@@ -444,3 +444,29 @@ Built in caa63f7 (library, checker, CLI, SPEC), 7d7196c (README), 30480f7 (guide
   *Rejected:* crossing 0.9.0 as first planned: a 0.11 method marker (`Scores (point buy): …`) is `E002` there, and a 0.12 additive `Masteries` line reads with no diagnostic as the whole loadout, so the masteries before it are lost. A paste carries only its major (`Paste: 1`), so the reader can't tell.
   *Note for this repo:* the 0.12 `fixtures/shigen.dndpaste` also moves two invocations between L2 and L3 (`Pact of the Blade` to L2, `Agonizing Blast` to L3). character-forge kept its own build's order. Say if that move was meant as a build change.
   *Enforced by:* character-forge's `src/paste/lib.test.ts` (header, upstream hash, manifest), `dndpaste.test.ts` and `replayInput.test.ts` (a 0.12 paste maps as its 0.7 twin).
+
+## Notes after 0.12.0 (2026-11-29) — mechanism: Francesco's notes in chat at /start, a read-only diagnosis, then AskUserQuestion, 1 round (4 questions), overseer
+
+- **D371 — His eight notes after 0.12.0 become M10, in two workers; the four open calls are settled. DECIDED (2026-11-29).**
+  Fix-now (site-a, ids D372–D379): the Gear line opening the Ability scores menu (`acScore` survives the key and name
+  paths in `ac.ts`); a "Go back" from /sources to the build, with the build kept loaded instead of offered as a Restore;
+  classes from your own sources (Demon Hunter in `WoW`) in the Start a build pickers, top and bottom, laid out like a
+  table class. /sources (site-b, ids D380–D389): Group by becomes three chips, Book, Source and Kind, each on or off,
+  dragged to set the nesting order (all off is a flat list); a book is tagged Homebrew when it's added (a code the site's
+  book list doesn't know, or a link to a homebrew repo), with a switch per book to correct it; one search field matches
+  a book's name or code, with tag chips (Core, Official, Homebrew, Setting, UA) and "Turn all on / off" for the results;
+  an optional GitHub token field, kept in this browser only and sent only to `api.github.com`, lifts the 60-reads-an-hour
+  cap (GitHub counts unsigned reads per network address, so the site can't exempt a device on its own).
+  *Raw note:* "rework the group by tools: all three (book, source, kind) becomes viable grouping options and can be always
+  applied all; dragging and sorting them could change the grouping order" · "there is no way to separate homebrew books
+  from official ones when importing them from 5etools" · "there should be a way to search a book in sources to single it
+  out and turn it off or on, or even search some shared property (ex. core, or homebrew)" · "settings should have a "go
+  back" button and the current build should just stay loaded, not be ask to be restored when exiting the settings" · "the
+  homebrew 5etools repo doesn't respond and now returns a hourly limit for github message; can we exclude my device from
+  the limits safely?"; picked "Toggle + drag", "Auto + manual switch", "Name/code + tags, bulk on/off", "Optional token,
+  browser only" (all Recommended).
+  *Rejected:* all three always nested, drag only (no flat or two-level view); a jam first; Homebrew tag auto only or
+  manual only; search by name/code only; reading repos through a CDN mirror (a third-party host in the CSP, stale
+  listings), or CDN plus token.
+  *Amends:* D253, D267 (the Book/Source lens and the Kinds switch). D103 and D160 stand: the UI never names 5etools.
+  *Enforced by:* PLAN M10.

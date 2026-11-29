@@ -7,3 +7,4 @@ data/*
 !data/supplement.json
 .DS_Store
 stress/results.json
+.claude/drafts/reddit-3d6.md

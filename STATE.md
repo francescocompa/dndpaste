@@ -1,12 +1,11 @@
 # STATE — dndpaste
 
-## TL;DR (2026-11-22 · main 04734be + handoff commit · read 113k, healthy)
+## TL;DR (2026-11-29 · main d05cd98 + M10 scoping · read 116k, healthy)
 - **State:** M9 built and merged on main (04734be): SPEC 0.12 draft (additive Masteries, W008, `loadoutAt`, Tidy fold;
   feat bonuses with no `+x`), the `form.js`/`ac.js` split, Background block, Gear Mundane·Magic halves and `+N` chip,
-  Custom scores stepper (D335–D366, settled file). Root 318 + site 371 pass, check:bundle ok. Not released, not deployed.
-- **Single next action:** release 0.12.0 (D57, D299): CHANGELOG `Unreleased` → `0.12.0 — date`, `package.json`, build +
-  verify, annotated tag, push main + tag, GitHub release from `.claude/drafts/release-v0.12.0.md` (humanized), then deploy
-  the site. After it: scope the two M9 ⚑ (PLAN M9: gold-only gear pick, Classes self-update on level removal).
+  Custom scores stepper (D335–D366, settled file). Root 318 + site 371 pass, check:bundle ok. Released 0.12.0 2026-11-22, deployed.
+- **Single next action:** M10 (D371): two site workers, site-a (T10.1–T10.3) and site-b (T10.4–T10.7); merge, release
+  0.12.1 or 0.13.0 as the changes require, deploy. After it: the two M9 ⚑ (gold-only gear pick, Classes self-update).
 - **Manual for Francesco:** ① T3.11 posts: rewrite the r/3d6 body by hand for r/onednd and r/dndnext (draft
   `.claude/drafts/reddit-3d6.md`, Troll Bandit paste `.claude/drafts/troll-bandit.dndpaste`, D300); not Mon/Sat
   ② archive the done sessions (M9: disk-free, lib, site-a, site-b, site-b2; older: M8 scores jam, T8.3, T8.4, copy-pass,
@@ -31,5 +30,3 @@ Spawned: none (lib, site-a, site-b, site-b2 merged 04734be; disk-free done, 60 G
   Reserve a decision-id range per parallel worker. Parallel merges conflict in DECISIONS.md and CHANGELOG.md (keep both sides). A new fixture moves the render hash: bump `RENDER_VERSION` and the LOCK in `site/test/cache.test.ts`. M9 site workers with /ui-review ran past 300k (site-a 380k, site-b 320k): give each one task set plus one review. Size-L tasks (T7.2) ran out of room twice: split library and site into two workers up front.
   A Bash command that spells out the Google Drive path is refused by the privacy plugin (the folder name holds the account
   address): use a glob (`"$HOME"/Library/CloudStorage/GoogleDrive-*/…`) or the Obsidian vault tools for vault notes.
-
-⟳ Rename previous session → "M9 scoping, workers and merges"  · session: local_402b26d8-bf7f-4898-a579-5a45805119a1
