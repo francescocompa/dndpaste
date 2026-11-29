@@ -642,13 +642,17 @@ function wireBack(): void {
   let stored: string | null = null;
   try { stored = session()?.getItem(SOURCES_FROM) ?? null; } catch { /* storage blocked */ }
   const b = backLink(stored);
-  const page = document.querySelector(".srcp");
-  if (!b || !page) return;
+  const title = document.querySelector(".srcp .intro h1");
+  if (!b || !title) return;
+  // Review r1: a chevron on the title's left, its words only for screen readers and the tooltip.
   const back = document.createElement("a");
   back.className = "srcback";
   back.href = b.href;
-  back.innerHTML = `${icon("chevron-left")}${esc(b.label)}`;
-  page.prepend(back);
+  back.title = b.label;
+  back.setAttribute("aria-label", b.label);
+  back.innerHTML = icon("chevron-left");
+  title.classList.add("hasback");
+  title.prepend(back);
 }
 
 function init(): void {
