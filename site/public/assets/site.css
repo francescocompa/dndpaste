@@ -779,6 +779,15 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 .srcp .hbt { padding: 3px 8px; border: 1px dashed var(--rule); border-radius: 999px; background: none; color: var(--mute); font: 11.5px/1 var(--sans); cursor: pointer; white-space: nowrap; }
 .srcp .hbt.on { border-style: solid; border-color: var(--src, var(--acc)); color: var(--fg); background: color-mix(in srgb, var(--acc) 10%, transparent); }
 
+/* The GitHub token, folded under the link field (D385). */
+.srcp .tok { border-top: 1px solid var(--rule); border-bottom: 0; }
+.srcp .tok > .fh .muted { font-size: 12.5px; }
+.srcp .tok .fb { padding-bottom: 6px; }
+.srcp .tok-st:empty { display: none; }
+.srcp .tok-st .said { margin: 0; display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font: 13px/1.45 var(--sans); color: var(--mute); }
+.srcp .tok-st .said .ok { display: inline-flex; color: var(--ok, var(--ab-wis)); }
+.srcp .tok-st .ferr { margin: 0; }
+
 /* The names format, folded at the bottom (D247, D252). */
 .srcp .docs { padding-top: 22px; }
 .srcp .fold { border-bottom: 1px solid var(--rule); }

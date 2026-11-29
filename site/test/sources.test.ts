@@ -7,7 +7,7 @@ import { bookPair, counts, dropVariants, keepTable, merge, offKeys, offTest, rea
 import type { SourceRec, Switches } from "../src/yours.ts";
 import { homebrewLink, listHtml, readGroups, setOn, setResults, tagger, toggleHomebrew, toggleNode } from "../src/sourcesview.ts";
 import type { View } from "../src/sourcesview.ts";
-import { fetchLink, folderFile, parseLink } from "../src/client/github.ts";
+import { failure, fetchLink, folderFile, getToken, isToken, parseLink, setToken } from "../src/client/github.ts";
 import { spotAt, suggest, sourceFor } from "../src/client/complete.ts";
 import type { Names } from "../src/client/complete.ts";
 import { tableFor, useYourPresets } from "../src/ghost.ts";
@@ -282,8 +282,10 @@ test("D249: a folder check lists once, fetches .json by kind, sends its ETag, ke
       { type: "dir", name: "class", path: "data/class", sha: "t1" },
       { type: "dir", name: "monsters", path: "data/monsters", sha: "t2" },
     ]), { headers: { etag: '"e1"' } }),
-    "https://api.github.com/repos/o/r/git/trees/t1?recursive=1": () => new Response(JSON.stringify({ tree: [{ type: "blob", path: "class-a.json", sha: "c1", size: 5 }] })),
-    "https://api.github.com/repos/o/r/git/trees/t2?recursive=1": () => new Response(JSON.stringify({ tree: [{ type: "blob", path: "big.json", sha: "m1", size: 5 }] })),
+    // D386: one recursive listing of the folder, not one per subfolder.
+    "https://api.github.com/repos/o/r/git/trees/main%3Adata?recursive=1": () => new Response(JSON.stringify({ tree: [
+      { type: "tree", path: "class", sha: "t1" }, { type: "blob", path: "class/class-a.json", sha: "c1", size: 5 },
+      { type: "blob", path: "monsters/big.json", sha: "m1", size: 5 }, { type: "blob", path: "spells.json", sha: "a1", size: 10 }] })),
     "https://raw.githubusercontent.com/o/r/main/data/spells.json": () => new Response(`{"spell":[{"name":"Ember Ward","source":"MYHB"}]}`),
     "https://raw.githubusercontent.com/o/r/main/data/class/class-a.json": () => new Response(`{"class":[{"name":"Gunslinger","source":"MYHB"}]}`),
   };
@@ -301,6 +303,7 @@ test("D249: a folder check lists once, fetches .json by kind, sends its ETag, ke
     const got = await fetchLink(l, null);
     assert.equal(got.changed, true);
     assert.deepEqual(got.files.map((f) => f.path).sort(), ["data/class/class-a.json", "data/spells.json"], "kind folders only, no fluff, no other files");
+    assert.equal(calls.filter((c) => c.startsWith("https://api.github.com")).length, 2, "D386: two calls for a folder with subfolders");
     calls.length = 0;
     mode = "304";
     const again = await fetchLink(l, { ...got.state, kind: "folder" });
@@ -311,6 +314,68 @@ test("D249: a folder check lists once, fetches .json by kind, sends its ETag, ke
     mode = "ok";
     await assert.rejects(fetchLink(parseLink("https://github.com/o/r/tree/main/none") as NonNullable<ReturnType<typeof parseLink>>, null), /no public file or folder/);
   } finally { globalThis.fetch = real; }
+});
+
+test("D385, D387: a token goes only to the API, never to the raw host, never through a redirect; downloads retry; messages say what happened", async () => {
+  const store = new Map<string, string>();
+  const g = globalThis as unknown as { localStorage?: Storage };
+  const hadLs = g.localStorage;
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, x: string) => void store.set(k, x), removeItem: (k: string) => void store.delete(k) } as Storage;
+  const seen: { url: string; auth: string | null; redirect?: string }[] = [];
+  let rawFails = 0, mode: "ok" | "limit" | "401" | "500" | "down" = "ok";
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (u: string, init?: RequestInit) => {
+    const h = (init?.headers ?? {}) as Record<string, string>;
+    seen.push({ url: u, auth: h.Authorization ?? null, redirect: init?.redirect });
+    if (u.startsWith("https://raw.")) {
+      if (mode === "down") throw new TypeError("Failed to fetch");
+      if (rawFails-- > 0) return new Response("busy", { status: 503 });
+      return new Response(`{"spell":[{"name":"Ember Ward","source":"MYHB"}]}`);
+    }
+    if (mode === "limit") return new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795181373" } });
+    if (mode === "401") return new Response("{}", { status: 401 });
+    if (mode === "500") return new Response("{}", { status: 502 });
+    return new Response(JSON.stringify({ type: "file", path: "names.json", sha: "x1", size: 10 }));
+  }) as typeof fetch;
+  const realTimeout = globalThis.setTimeout;
+  // The retries wait 0.5 s and 1.5 s: run them at once here.
+  (globalThis as { setTimeout: unknown }).setTimeout = (fn: () => void) => realTimeout(fn, 0);
+  try {
+    const l = parseLink("https://github.com/o/r/blob/main/names.json");
+    assert.ok(l);
+    assert.equal(isToken("ghp_short"), false);
+    assert.equal(isToken("github_pat_11AAAA\r\nX-Evil: 1"), false, "nothing that could break a header");
+    assert.equal(setToken("not a token at all"), false);
+    await fetchLink(l, null);
+    assert.ok(seen.every((x) => x.auth === null), "no token: no header");
+    mode = "limit";
+    await assert.rejects(fetchLink(l, null), /hourly limit for this browser is used up\. Try again after .*add a GitHub token below: it lifts the limit\./);
+    mode = "ok";
+    assert.equal(setToken("github_pat_11ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), true);
+    seen.length = 0;
+    rawFails = 2;
+    const got = await fetchLink(l, null);
+    assert.equal(got.files.length, 1, "D387: a busy raw host is tried again");
+    const api = seen.filter((x) => x.url.startsWith("https://api.github.com/")), rawCalls = seen.filter((x) => x.url.startsWith("https://raw.githubusercontent.com/"));
+    assert.ok(api.length && api.every((x) => x.auth === "Bearer github_pat_11ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" && x.redirect === "manual"), "the API gets it, and follows no redirect");
+    assert.equal(rawCalls.length, 3);
+    assert.ok(rawCalls.every((x) => x.auth === null), "the raw host never gets it");
+    mode = "limit";
+    await assert.rejects(fetchLink(l, null), /hourly limit for your token is used up/);
+    mode = "401";
+    await assert.rejects(fetchLink(l, null), /didn't accept your token/);
+    mode = "500";
+    await assert.rejects(fetchLink(l, null), /problem on its side/);
+    mode = "down";
+    await assert.rejects(fetchLink(l, null), /GitHub couldn't send names\.json: This browser couldn't reach GitHub/, "a file that never came says which");
+    assert.equal(failure(new Response(null, { status: 418 })).message, "GitHub said no to this request. Check the link.");
+    setToken(null);
+    assert.equal(getToken(), null);
+  } finally {
+    globalThis.fetch = real;
+    (globalThis as { setTimeout: unknown }).setTimeout = realTimeout;
+    g.localStorage = hadLs;
+  }
 });
 
 test("D247, D248: /sources is served with a CSP whose connect-src is the site and GitHub only", async () => {

@@ -21,6 +21,8 @@ const now = () => new Date().toISOString();
 const newId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 export class AddError extends Error {}
+/** D387: GitHub sent the files, and this page couldn't read them. */
+const READ_FAILED = "GitHub sent the files, but this page couldn't read them.";
 
 /** The names a read gave: none means the file was not a names file. */
 function hasNames(rec: SourceRec): boolean {
@@ -65,14 +67,18 @@ export async function fromLink(url: string, featCategories: Readonly<Record<stri
   const l = parseLink(url);
   if (!l) throw new AddError("Paste a link to a file or a folder on github.com.");
   let got;
-  try { got = await fetchLink(l, null, onProgress); } catch (e) { throw new AddError(e instanceof LinkError ? e.message : "GitHub didn't answer."); }
-  const read = joinReads(got.files.map((f) => readText(f.text, featCategories)));
+  try { got = await fetchLink(l, null, onProgress); } catch (e) { throw new AddError(e instanceof LinkError ? e.message : READ_FAILED); }
   const at = now();
-  const rec: SourceRec = {
-    id: newId(), name: linkName(l), type: "link", on: true, added: at, files: got.files.length, skipped: read.skipped,
-    link: { url: url.trim(), kind: got.state.kind ?? "file", path: got.state.path ?? l.path, checked: at, copy: at, failed: null, etag: got.state.etag, shas: got.state.shas, trees: got.state.trees },
-    table: keepTable(read, DATES(), featCategories),
-  };
+  let rec: SourceRec;
+  // D387: a file GitHub sent that this page can't read is said as that, not as GitHub not answering.
+  try {
+    const read = joinReads(got.files.map((f) => readText(f.text, featCategories)));
+    rec = {
+      id: newId(), name: linkName(l), type: "link", on: true, added: at, files: got.files.length, skipped: read.skipped,
+      link: { url: url.trim(), kind: got.state.kind ?? "file", path: got.state.path ?? l.path, checked: at, copy: at, failed: null, etag: got.state.etag, shas: got.state.shas, trees: got.state.trees },
+      table: keepTable(read, DATES(), featCategories),
+    };
+  } catch { throw new AddError(READ_FAILED); }
   if (!hasNames(rec)) throw new AddError("No names found at this link. A folder link reads its .json files.");
   return rec;
 }
@@ -98,7 +104,7 @@ export async function recheck(rec: SourceRec, force = false, featCategories: Rea
       next = { ...rec, link: { ...link, copy: at }, files: got.files.length, skipped: read.skipped, table: keepTable(read, DATES(), featCategories) };
     }
   } catch (e) {
-    next = { ...rec, link: { ...st, failed: { at, message: e instanceof LinkError ? e.message : "GitHub didn't answer." } } };
+    next = { ...rec, link: { ...st, failed: { at, message: e instanceof LinkError ? e.message : READ_FAILED } } };
   }
   await putSource(next);
   return next;

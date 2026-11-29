@@ -60,7 +60,14 @@ export function sourcesPage(): string {
 <div class="way-file"><div class="drop">${icon("upload")}<span class="grow">Drop a names file or a folder here.</span><button type="button" class="bt pick">${icon("file")}Choose a file</button><button type="button" class="bt pickdir">${icon("folder")}Choose a folder</button><input type="file" class="vh" accept=".txt,.json,text/plain,application/json" tabindex="-1" aria-hidden="true"><input type="file" class="vh dir" webkitdirectory tabindex="-1" aria-hidden="true"></div>
 <p class="hint">A .txt or .json file, or a folder of .json files. See <a class="lk" href="#names-format">Names format</a>.</p></div>
 <form class="way-link" hidden><div class="lrow"><label class="vh" for="src-link">GitHub link</label><input class="in mono" id="src-link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a GitHub link to a file or a folder"><button type="submit" class="bt pri">${icon("plus")}Add link</button></div>
-<p class="hint">This browser reads it from GitHub and checks it again on later visits.</p></form>
+<p class="hint">This browser reads it from GitHub and checks it again on later visits.</p>
+<details class="fold tok"><summary class="fh">${icon("chevron-right")}<b>GitHub token</b><span class="muted">Optional. Lifts the hourly limit.</span></summary><div class="fb">
+<p>Without a token, GitHub lets this browser read 60 times an hour, and adding a large folder can take several. A token lifts the limit to 5,000.</p>
+<p>Make a fine-grained token, read-only. Leave its repository access on public repositories: it needs no access to your own. <a class="lk" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Make a token on GitHub</a></p>
+<p class="hint">Kept in this browser only. Sent only to GitHub's API, never to this site.</p>
+<div class="lrow"><label class="vh" for="gh-token">GitHub token</label><input class="in mono" id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><button type="button" class="bt tok-save">${icon("key")}Save token</button></div>
+<div class="tok-st" aria-live="polite"></div>
+</div></details></form>
 <div class="addout" aria-live="polite"></div>
 </section>
 <div class="list njs" aria-live="polite"></div>

@@ -11,6 +11,7 @@ import { NO_SWITCHES } from "../yours.ts";
 import { DEFAULT_GROUPS, groupsKey, listHtml, readGroups, setResults, toggleHomebrew, toggleNode, treeHtml } from "../sourcesview.ts";
 import type { Dim, Group, Tag, View } from "../sourcesview.ts";
 import { AddError, fromFile, fromFolder, fromLink, recheck } from "./sync.ts";
+import { getToken, isToken, setToken } from "./github.ts";
 import { deleteSource, getSwitches, listSources, putSource, putSwitches, storageWorks } from "./sourcestore.ts";
 
 /** The names module (D158), for the built-in counts and the feat category names. A variable: loaded at run time. */
@@ -149,8 +150,39 @@ function start(): void {
       const s = await fromLink(url, v.names?.FEAT_CATEGORIES, reading);
       await keep(s);
       linkIn.value = "";
-    } catch (err) { say(err instanceof AddError ? esc(err.message) : "GitHub didn't answer.", true); }
+    } catch (err) {
+      say(err instanceof AddError ? esc(err.message) : "This link could not be added. Try again.", true);
+      // D385: the limit's message points at the token, so the token's fold opens.
+      if (err instanceof AddError && /hourly limit for this browser/.test(err.message) && tok) tok.open = true;
+    }
     if (btn) btn.disabled = false;
+  });
+
+  // ---- the GitHub token (D385): kept in this browser only, never shown again once saved ----
+  const tok = add.querySelector<HTMLDetailsElement>("details.tok");
+  const tokIn = add.querySelector<HTMLInputElement>("#gh-token");
+  const tokSt = add.querySelector<HTMLElement>(".tok-st");
+  const showTok = (msg = "", error = false) => {
+    if (!tokSt) return;
+    tokSt.innerHTML = msg ? `<p class="${error ? "ferr" : "said"}">${error ? icon("warning") : ""}<span>${msg}</span></p>`
+      : getToken() ? `<p class="said"><span class="ok">${icon("check")}</span><span>A token is saved in this browser.</span><button type="button" class="bt ghost sm tok-rm">${icon("trash")}Remove token</button></p>` : "";
+  };
+  showTok();
+  const saveTok = () => {
+    const t = tokIn?.value.trim() ?? "";
+    if (!t) { tokIn?.focus(); return; }
+    if (!isToken(t)) { showTok("That isn't a GitHub token. A token has only letters, digits and _.", true); return; }
+    if (!setToken(t)) { showTok("This browser could not keep the token.", true); return; }
+    if (tokIn) tokIn.value = "";
+    showTok();
+  };
+  add.querySelector(".tok-save")?.addEventListener("click", saveTok);
+  tokIn?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveTok(); } });
+  tokSt?.addEventListener("click", (e) => {
+    if (!(e.target as Element).closest(".tok-rm")) return;
+    setToken(null);
+    showTok();
+    tokIn?.focus();
   });
   add.querySelector(".addh .seg")?.addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>("[data-way]");
