@@ -470,3 +470,34 @@ Built in caa63f7 (library, checker, CLI, SPEC), 7d7196c (README), 30480f7 (guide
   listings), or CDN plus token.
   *Amends:* D253, D267 (the Book/Source lens and the Kinds switch). D103 and D160 stand: the UI never names 5etools.
   *Enforced by:* PLAN M10.
+- **D372 — A score list never outlives its line: past the score and bonus lists the editor's list forgets them, and a click in the text closes the method list. DECIDED (2026-11-29).**
+  T10.1. `complete()` in `site/src/client/ac.ts` resets `acScore` and `acSwap` once neither the score fill nor the bonus
+  list takes the caret, so the key and name paths draw their own rows. A click in the textarea closes a method list
+  opened from the Scores chip (it stays open while its own arrows move, D323).
+  *Raw note:* the Gear line (cursor after `Gear:`) opened the "Ability scores" method menu.
+  *Rejected:* resetting in `acDraw` only (the stale state would still steer Tab and Enter).
+  *Enforced by:* `site/test/ac.test.ts` (mountAc on a small fake DOM), /ui-review 2026-11-29-m10-site-a r1.
+- **D373 — The way back from /sources is a chevron on the title's left, and the build comes back loaded. DECIDED (2026-11-29).**
+  T10.2. A plain click on any link to /sources records the page it left (path, query, hash) in this tab's
+  sessionStorage (`dndpaste.sources-from`, `site/src/client/back.ts`); /sources then shows a chevron link on the left of
+  "Your sources" to that page, labelled "Back to your build" from the editor and "Go back" elsewhere (tooltip and
+  screen readers). Opened directly, no chevron. Leaving the editor this way fires `BEFORE_RELOAD`, so the draft is
+  handed over as for an update reload (D139) and the editor puts it back with no Restore bar. A page restored whole
+  on Back clears the flag. The Restore offer (D102) stays for a closed tab or a later visit. A plain link, not
+  `history.back()`: /sources' own anchors add history entries.
+  *Raw note:* "settings should have a "go back" button and the current build should just stay loaded, not be ask to be
+  restored when exiting the settings"; review r1: "Instead of Back to your build, remove the line and have a chevron
+  on the left of the title".
+  *Rejected:* a text link above the title (r1); `history.back()`; restoring silently on any same-tab return.
+  *Enforced by:* `site/test/back.test.ts`, /ui-review 2026-11-29-m10-site-a r1–r2.
+- **D374 — Classes from your own sources are choices in Start a build, written `Name|SOURCE` and laid out from their own table. DECIDED (2026-11-29).**
+  T10.3 (a). `merge()` returns `classes` (every class of yours, a thin one too). Every class picker lists them after the
+  bundled classes under "From your sources", as `Name (CODE)`, minus a bundled class's own printing.
+  `presetFor` resolves a `|SOURCE` ref through `ghost.ts tableFor`, so owed keys come from that class's table. A class
+  with no table sets its levels only. With a source added, the form loads the names at once so the pickers have them.
+  An Other class typed with a code is laid out from that book's table too.
+  *Raw note:* Demon Hunter from a `WoW` homebrew source should work in both pickers.
+  *Open, to a fresh worker (Francesco's split, 2026-11-29):* (b) the level-up writes `|XPHB` for a class of yours
+  (`levelup.ts classRef`, `known`); (c) the class's blocks and counts are wrong because the reader doesn't resolve
+  `_copy` (the WoW Demon Hunter copies Ranger|XPHB). Hand-over note in the overseer's notes folder.
+  *Enforced by:* `site/test/ownclass.test.ts` (fixture class + the real WoW file when the mirror is there), /ui-review r1.
