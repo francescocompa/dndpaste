@@ -15,10 +15,10 @@
 Working set: none
 
 Spawned: M10 site-a ✅ done, unmerged (T10.1, T10.2, T10.3a; D372–D374; tip 7aa9443, root + site 380 green, re-run by overseer)
-  and and site-b (T10.4–T10.7, D380–D389) running since 2026-11-29 (local_98e13db5, local_1a483e7b);
+  and site-b (T10.4–T10.7, D380–D389) running since 2026-11-29 (local_1a483e7b);
   T10.3 (b)+(c) split off (his pick, site-a at 260k) to **site-a2**, card proposed 2026-11-29 (start it now: site-a reported), ids D375–D379, built on
   site-a's branch `claude/unruffled-noyce-7125b8`; hand-over in side-session-notes. Cause of (c): the reader skips `_copy`.
-  Next after both report: overseer reviews each diff, merges site-a then site-b (keep both sides in `yours.ts`, DECISIONS, CHANGELOG),
+  Next after both report: overseer reviews each diff, merges site-a2 (it contains site-a) then site-b (keep both sides in `yours.ts`, DECISIONS, CHANGELOG),
   verify, release, deploy.
 
 - **Library:** 0.11.0 on main (SPEC 0.11; 0.7 keys read with W005, 0.9 lineage forms with W006/W007). Releases per D57. The full slot table is
