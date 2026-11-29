@@ -170,7 +170,8 @@ Workers on the Mac (both need /ui-review in the browser): **site-a** (T10.1–T1
 ids D380–D389). Both touch `site/src/yours.ts`: site-b merges second and keeps both sides.
 - [ ] T10.1 Gear (or any key) after a scores list no longer opens the Ability scores menu (`acScore` reset in `ac.ts`) · Done when: regression test, site tests.
 - [ ] T10.2 /sources has "Go back" to the build; returning keeps the build loaded, no Restore offer · Done when: built, site tests, /ui-review approved.
-- [ ] T10.3 Classes from your own sources (Demon Hunter, `WoW`) in both Start a build pickers, laid out like a table class · Done when: tested with the WoW homebrew file, site tests, /ui-review approved.
+- [ ] T10.3 Classes from your own sources (Demon Hunter, `WoW`) in both Start a build pickers, laid out like a table class; the
+  level-up buttons keep the class's own source (not `|XPHB`); its level blocks count and offer that class's keys (Francesco, 2026-11-29) · Done when: tested with the WoW homebrew file, site tests, /ui-review approved.
 - [ ] T10.4 Group by: Book, Source, Kind chips, each on/off, drag to order, flat when all off · Done when: built, site tests, /ui-review approved (phone too).
 - [ ] T10.5 Homebrew tag on add (unknown code or homebrew repo link) with a per-book switch · Done when: built, site tests.
 - [ ] T10.6 Search field (name, code) + tag chips + Turn all on/off · Done when: built, site tests, /ui-review approved.
