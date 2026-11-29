@@ -15,7 +15,8 @@
 Working set: none
 
 Spawned: M10 site-a (T10.1–T10.3, D372–D379) and site-b (T10.4–T10.7, D380–D389) running since 2026-11-29 (local_98e13db5, local_1a483e7b);
-  site-a got the T10.3 addendum (level-up `|XPHB`, visitor-class level blocks) by message.
+  T10.3 (b)+(c) split off (his pick, site-a at 260k) to **site-a2**, card proposed 2026-11-29, ids D375–D379, built on
+  site-a's branch `claude/unruffled-noyce-7125b8`; hand-over in side-session-notes. Cause of (c): the reader skips `_copy`.
   Next after both report: overseer reviews each diff, merges site-a then site-b (keep both sides in `yours.ts`, DECISIONS, CHANGELOG),
   verify, release, deploy.
 
