@@ -14,7 +14,9 @@
 
 Working set: none
 
-Spawned: none (lib, site-a, site-b, site-b2 merged 04734be; disk-free done, 60 GB free). site-b2's dev server may still hold :8787.
+Spawned: M10 site-a (T10.1–T10.3, D372–D379) and site-b (T10.4–T10.7, D380–D389) proposed as cards 2026-11-29, not started.
+  Next after both report: overseer reviews each diff, merges site-a then site-b (keep both sides in `yours.ts`, DECISIONS, CHANGELOG),
+  verify, release, deploy.
 
 - **Library:** 0.11.0 on main (SPEC 0.11; 0.7 keys read with W005, 0.9 lineage forms with W006/W007). Releases per D57. The full slot table is
   gitignored (`data/slots.json`, regenerate with `node scripts/extract-slots.mjs "$HOME/Documents/D&D/5etool_mirror/5etools-src-main/data"`
