@@ -12,6 +12,7 @@ import type { DataSet, SlotTable } from "../../src/extract.ts";
 import { nameRows } from "./namerows.ts";
 import { presetRows } from "./presetrows.ts";
 import type { ClassPreset, SpeciesPreset } from "./presets.ts";
+import type { OwnClass } from "./preset.ts";
 // The names module's shape (names.gen.ts) without its data: the bundle gets the data at run time (D158).
 import type * as N from "./names.gen.ts";
 
@@ -329,7 +330,11 @@ export function builtinBookKinds(n: Names): Map<string, Map<Kind, number>> {
 }
 
 /** What the editor gets: the names module with yours merged in, and your classes' presets for ghost counts. */
-export interface Merged { names: Names; presets: ClassPreset[]; species: SpeciesPreset[] }
+export interface Merged {
+  names: Names; presets: ClassPreset[]; species: SpeciesPreset[];
+  /** T10.3 (D374): every class of yours for Start a build, a thin one too (`real` leaves it out of the presets). */
+  classes: OwnClass[];
+}
 
 /**
  * The built-in names with your sources merged in (D250, D253, D255). A built-in name stays when the built-in names,
@@ -383,6 +388,7 @@ export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Me
     names: out as Names,
     presets: p.rows.filter(real).map((r) => ({ ...r, edition: edition(r.name, r.source, "classes") })),
     species: p.species.map((r) => ({ ...r, edition: edition(r.name, r.source, "species") })),
+    classes: p.rows.map((r) => ({ name: r.name, source: r.source, edition: edition(r.name, r.source, "classes") ?? null })),
   };
 }
 
