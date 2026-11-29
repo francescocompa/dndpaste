@@ -223,6 +223,30 @@ const edLinOwn = async (x, name) => {
   return !reloadOnce(name)
 }
 
+// M10 site-a (D374): a JSON source with a class that has a table (Spell Warden) and one that has none (Drifter), stored
+// as /sources stores it, then one reload; Start a build then rows Spell Warden 3 + an empty Add a class row.
+const OWN_CLASSES = JSON.stringify({ class: [
+  { name: 'Spell Warden', source: 'MYHB', hd: { number: 1, faces: 8 }, subclassTitle: 'Order',
+    classFeatures: ['Ward|Spell Warden|MYHB|1', { classFeature: 'Warden Order|Spell Warden|MYHB|3', gainSubclassFeature: true }, 'Ability Score Improvement|Spell Warden|MYHB|4'] },
+  { name: 'Drifter', source: 'MYHB' },
+] })
+const m10Own = async (x, name) => {
+  await x.waitFor('form.pform textarea.src')
+  if (document.querySelector('.dbar:not([hidden])')) { putDraft('new', null); if (reloadOnce(name)) return false }
+  if (!(await srcIdb('readonly')).some((r) => r.name === 'own-classes.json')) {
+    const [{ fromFile }, n] = await Promise.all([import(`${location.origin}/assets/yours.js`), import(`${location.origin}/assets/names.js`)])
+    const rec = await fromFile(new File([OWN_CLASSES], 'own-classes.json', { type: 'application/json' }), n.FEAT_CATEGORIES)
+    const all = await srcIdb('readwrite', (st) => st.put(rec))
+    try { localStorage.setItem(SRC_SUMMARY, JSON.stringify({ n: all.length + 1, on: all.length + 1 })) } catch { /* storage blocked */ }
+    if (reloadOnce(name)) return false
+  }
+  if (editor().value) { typeIn(''); await x.sleep(100) }
+  await x.waitFor('.sb option[value="Spell Warden|MYHB"]', 6000)
+  starter([['Spell Warden|MYHB', 3]])
+  await x.click('.sb .sbadd'); await x.sleep(150)
+  return true
+}
+
 uiReview.config({
   schema: 1,
   groups: [
@@ -676,6 +700,23 @@ uiReview.config({
     'm9b2-bg': async (x) => { await acSetup(x, 'm9b2-bg', 'Vesk\nRules: 2024\nClasses: Fighter 1\n\nBackground: Sage\nGear: '); await gearHalf(x, 'mundane') },
     'm9b2-level': (x) => acSetup(x, 'm9b2-level', 'Vesk\nRules: 2024\nClasses: Fighter 1 / Wizard 1\n\nL1 Fighter|XPHB\n\nL2 '),
     'm9b2-tidy': async (x) => { await acSetup(x, 'm9b2-tidy', M9B_SNAP); editor().blur(); await x.sleep(600) },
+    // M10 site-a (D372–D374): the Gear line after the method list, the way back from /sources, your classes in Start a build.
+    'm10-gear': async (x) => {
+      await scoreSetup(x, 'm10-gear', S_ARRAY.replace('L1 Cleric|XPHB\n', 'L1 Cleric|XPHB\nGear: \n'))
+      await x.waitFor('.ed .wsm'); await x.click('.ed .wsm'); await x.sleep(250)
+      await clickAt(x, editor().value, editor().value.indexOf('Gear: ') + 6)
+    },
+    'm10-trip': async (x) => { await laidPreset(x, 'm10-trip', [['Fighter', 3]]); await x.sleep(800); await x.click('.top .dbtn'); await x.sleep(200) },
+    'm10-back': async (x) => {
+      await x.waitFor('.srcp')
+      if (!document.querySelector('.srcp .srcback')) {
+        sessionStorage.setItem('dndpaste.sources-from', JSON.stringify({ to: '/', build: true }))
+        if (reloadOnce('m10-back')) return
+      }
+      await x.waitFor('.srcp .srcback')
+    },
+    'm10-own': (x) => m10Own(x, 'm10-own'),
+    'm10-laid': async (x) => { if (!(await m10Own(x, 'm10-laid'))) return; await x.click('.sbmake'); await x.sleep(400) },
     'm9b-custom-pop': (x) => scoreClick(x, 'm9b-custom-pop', S_ARRAY.replace('Scores:', 'Scores (custom):').replace('STR 8/', 'STR 17/'), 'STR 17'),
   },
 })
