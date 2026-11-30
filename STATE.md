@@ -1,11 +1,13 @@
 # STATE — dndpaste
 
-## TL;DR (2026-11-30 · release 20bbb46 · read 117k)
-- **State:** 0.13.0 (M10, SPEC 0.12) merged, tagged, pushed, published on GitHub and deployed (2026-11-30). 322 library and
-  396 site tests passed; the live site loads with no console errors. No code work in flight.
-- **Single next action:** scope the follow-ups under PLAN M10 and M9 (⚑), the SRD-subset one first.
+## TL;DR (2026-11-30 · main ce9fcb0 · read 118k)
+- **State:** 0.13.0 released and deployed (2026-11-30). On top of it, D388 (the SRD subset names only SRD entries; 325 +
+  396 tests pass) is merged into local main under CHANGELOG `Unreleased`: not pushed, released or deployed, so the public
+  repo and the live site still carry the old subset.
+- **Single next action:** ask Francesco whether to release D388 as 0.13.1 (it changes checker behaviour and data; D57,
+  D299, deploy); then scope the ⚑ follow-ups under PLAN M10 and M9.
 - **Manual for Francesco:** ① T3.11 posts for r/onednd and r/dndnext (draft `.claude/drafts/reddit-3d6.md`, D300); not Mon/Sat
-  ② archive the done M10 and older sessions, and remove the merged worktrees under `.claude/worktrees/`
+  ② archive the done M10, SRD-filter and older sessions, and remove the merged worktrees under `.claude/worktrees/`
   ③ Zen Browser backup outside Google Drive ④ re-add your sources on the live site (WoW included): ones added before 0.13
   lack the `_copy` fix.
 
@@ -17,7 +19,8 @@ Spawned: none
   gitignored (`data/slots.json`, regenerate with `node scripts/extract-slots.mjs "$HOME/Documents/D&D/5etool_mirror/5etools-src-main/data"`
   when a test fails on a missing `meta` field); the SRD subset is committed. The Mac mirror is 5etools v2.41.2 (has `WoW`,
   2026-11-21; old copy `5etools-src-main.bak-2.38.0`). The extract script also rewrites `data/srd/slots.json` meta: revert it
-  (`git checkout -- data/srd/slots.json`) unless the SRD subset is meant to change (⚑ PLAN M10: on this mirror it picks up `WoW` names).
+  (`git checkout -- data/srd/slots.json`) unless the SRD subset is meant to change (D388: a new official book's code goes in
+  `scripts/book-codes.json` by hand).
 - **Site:** scope D65–D74, D90–D116, look D80–D89, brief `SITE.md`. Deploy: `cd site && npm run build && npx wrangler deploy`
   (a push does not deploy). The live CSP drops inline `style=` attributes: set positions through CSSOM (D240). `form.js` 131.6 KB, `ac.js` 92.8 KB
   and `yours.js` 97.6 KB of their 150 KB caps (D335, D350).

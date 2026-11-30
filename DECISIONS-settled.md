@@ -1727,3 +1727,20 @@ character-forge v2's P8 builder needs the HP key and a producer stamp in one rel
   read is said as that. API listing calls are not retried (each costs a read; the next visit checks again).
   *Raw note:* "the homebrew 5etools repo doesn't respond".
   *Rejected:* one "GitHub didn't answer" for every failure. *Enforced by:* `site/test/sources.test.ts` (D385, D387).
+
+## SRD subset filter (2026-11-30) — mechanism: worker session from the overseer's brief; Francesco kept it the same day · moved from DECISIONS.md 2026-11-30 · Landed: ce9fcb0 (unreleased)
+
+- **D388 — The SRD subset names nothing from outside it. DECIDED (2026-11-30).** An entry needs its own SRD or Basic Rules
+  flag and one of those books (PHB, XPHB, DMG, XDMG, MM, XMM). The same holds for what it names beside itself: a class's
+  optional features, a spell's classes and subclasses (matched with their books at extraction, so a homebrew class
+  called `Druid` adds nothing), a copy's base. `meta` cites only the codes in `scripts/book-codes.json` or the subset's
+  own (D205 keeps published books the subset lacks): 5etools marks no book as homebrew (`WoW` reads as a setting book),
+  so a new official book is added to that file by hand, and the script prints what it left out. A copy that keeps its
+  base's flag through the data's own `_preserve` is flagged (D375's "never its SRD flags" is the default only): the 12
+  2014 subclasses on 2024 classes are in. A spell list isn't judged for a class the checker's table lacks.
+  *Raw note:* "Yes, keep it" (to: keep the removal of the non-SRD names already committed); the brief: "Done when: the
+  filter keeps non-SRD references out of the subset".
+  *Rejected:* a list of homebrew codes to skip (the next homebrew book passes); dropping only homebrew references (leaves
+  the Artificer, 96 subclass names and the Tasha's features that were already committed); skipping `_preserve` copies
+  (their names and counts are already in the subset under the 2014 class).
+  *Enforced by:* `test/extract.test.ts` (D388), `test/srd-subset.test.ts` (D388), `test/check.test.ts` (D388).
