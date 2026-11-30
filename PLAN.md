@@ -165,7 +165,7 @@ ids D350–D359); then **site-b** (T9.3, T9.4 and T9.5 site side, after lib and 
 - ⚑ Open (Francesco, 2026-11-22, r2 note): Classes should update itself when a level block is removed.
   Not in site-b's brief: the overseer's call.
 
-### M10 — Notes after 0.12.0 (D371) · ⏳ two workers · size M/L
+### M10 — Notes after 0.12.0 (D371) · ⏳ built on two branches (ticks there); merge + release 0.13.0 next · size M/L
 Workers on the Mac (both need /ui-review in the browser): **site-a** (T10.1–T10.3, ids D372–D379) ∥ **site-b** (T10.4–T10.7,
 ids D380–D389). Both touch `site/src/yours.ts`: site-b merges second and keeps both sides.
 - [ ] T10.1 Gear (or any key) after a scores list no longer opens the Ability scores menu (`acScore` reset in `ac.ts`) · Done when: regression test, site tests.
@@ -176,6 +176,9 @@ ids D380–D389). Both touch `site/src/yours.ts`: site-b merges second and keeps
 - [ ] T10.5 Homebrew tag on add (unknown code or homebrew repo link) with a per-book switch · Done when: built, site tests.
 - [ ] T10.6 Search field (name, code) + tag chips + Turn all on/off · Done when: built, site tests, /ui-review approved.
 - [ ] T10.7 Optional GitHub token, browser only, sent only to api.github.com; rate-limit message names it · Done when: built, site tests, fresh-eyes on token handling.
+
+- ⚑ Follow-up (site-a2, 2026-11-30): a typed prefix on a level header (`L2 Sha` + Tab) skips the level-up for every class.
+- ⚑ Follow-up (site-a2, 2026-11-30): the Demon Hunter's `includeSubclassesFrom` (Ranger subclasses) isn't offered.
 
 ### Later
 - My-spellbook export (was M3, L5.5 / A-03): copy `dist/dndpaste.umd.cjs`, `levelGains`/`timelinePicks` → AST → `emit`. Moved here by D74: My Spellbook went independent (cf-D1986), so it is that repo's call (ms-D176).

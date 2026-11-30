@@ -1,30 +1,26 @@
 # STATE — dndpaste
 
-## TL;DR (2026-11-29 · main d05cd98 + M10 scoping · read 116k, healthy)
-- **State:** M9 built and merged on main (04734be): SPEC 0.12 draft (additive Masteries, W008, `loadoutAt`, Tidy fold;
-  feat bonuses with no `+x`), the `form.js`/`ac.js` split, Background block, Gear Mundane·Magic halves and `+N` chip,
-  Custom scores stepper (D335–D366, settled file). Root 318 + site 371 pass, check:bundle ok. Released 0.12.0 2026-11-22, deployed.
-- **Single next action:** M10 (D371): two site workers, site-a (T10.1–T10.3) and site-b (T10.4–T10.7); merge, release
-  0.12.1 or 0.13.0 as the changes require, deploy. After it: the two M9 ⚑ (gold-only gear pick, Classes self-update).
-- **Manual for Francesco:** ① T3.11 posts: rewrite the r/3d6 body by hand for r/onednd and r/dndnext (draft
-  `.claude/drafts/reddit-3d6.md`, Troll Bandit paste `.claude/drafts/troll-bandit.dndpaste`, D300); not Mon/Sat
-  ② archive the done sessions (M9: disk-free, lib, site-a, site-b, site-b2; older: M8 scores jam, T8.3, T8.4, copy-pass,
-  editor-fixes, M6/T6.3, lineage children) and remove the stale worktrees under `.claude/worktrees/` (the lib branch reused
-  `format-0-9-b72b82`) ③ point the Zen Browser backup outside Google Drive (memory `mac-disk-worktrees`).
+## TL;DR (2026-11-30 · main e0292f3 · read 116k, healthy)
+- **State:** 0.12.0 released and deployed (2026-11-22). M10 (D371: Francesco's notes after 0.12.0) is built on two unmerged
+  branches, each reviewed and green: `claude/cranky-hodgkin-ccc041` (46dedaf: site-a + site-a2, T10.1–T10.3, D372–D378) and
+  `claude/jovial-kowalevski-06dafc` (78eab8b: site-b + site-b2, T10.4–T10.7, D380–D387; D382 drops the per-book Homebrew switch).
+- **Single next action:** merge `claude/cranky-hodgkin-ccc041` then `claude/jovial-kowalevski-06dafc` into main (keep both sides
+  in `site/src/yours.ts` `merge()`, `ui-review.tools.js`, DECISIONS, PLAN, and fold the two CHANGELOG `Unreleased` headings
+  into one); `npm run verify` + site tests + check:bundle; release **0.13.0** (library change: `resolveCopies`/`fillCopies`,
+  `_copy` classes; D57, D299), push main + tag, GitHub release, deploy. After it: the M10 follow-ups and the two M9 ⚑ (PLAN).
+- **Manual for Francesco:** ① T3.11 posts for r/onednd and r/dndnext (draft `.claude/drafts/reddit-3d6.md`, D300); not Mon/Sat
+  ② archive the done sessions (the four M10 workers; M9 and older ones) and remove stale worktrees under `.claude/worktrees/`
+  once M10 is merged (M10 reused `format-0-9-b72b82` and `site-logo-31de09`) ③ Zen Browser backup outside Google Drive
+  ④ after the deploy, re-add your sources (WoW included): ones added before 0.13 lack the `_copy` fix.
 
 Working set: none
 
-Spawned: M10 site-a ✅ done, unmerged (T10.1, T10.2, T10.3a; D372–D374; tip 7aa9443, root + site 380 green, re-run by overseer)
-  and site-b handed off at 305k: T10.4–T10.7 built on `claude/jovial-kowalevski-06dafc` (d714638, site 375 green); owed by
-  **site-b2** (card 2026-11-29, works in site-b's worktree `site-logo-31de09`): fresh-eyes token fixes, /ui-review, D380–D387;
-  **site-a2** ✅ done, unmerged: T10.3 (b)+(c) on `claude/cranky-hodgkin-ccc041` (46dedaf, contains site-a; D375–D378; root 322,
-  site 386). Library change (`resolveCopies`/`fillCopies`): visitors re-add sources added before it. Merge: keep both CHANGELOG
-  `Unreleased` headings and both sides of `yours.ts` `merge()`. Follow-ups (not scheduled): `L2 Sha`+Tab skips level-up;
-  the Demon Hunter's `includeSubclassesFrom` (Ranger subclasses) isn't offered.
-  Next after both report: overseer reviews each diff, merges site-a2 (it contains site-a) then site-b (keep both sides in `yours.ts`, DECISIONS, CHANGELOG),
-  verify, release, deploy.
+Spawned: M10 site-a · local_98e13db5 · `claude/unruffled-noyce-7125b8` · done, inside site-a2's branch · owed: —
+Spawned: M10 site-a2 · local_8224f041 · `claude/cranky-hodgkin-ccc041` · done, unmerged · owed: merge (first)
+Spawned: M10 site-b · local_1a483e7b · `claude/jovial-kowalevski-06dafc` · done (handed off) · owed: —
+Spawned: M10 site-b2 · local_8499a58e · worked on site-b's branch, tip 78eab8b · done, unmerged · owed: merge (second)
 
-- **Library:** 0.11.0 on main (SPEC 0.11; 0.7 keys read with W005, 0.9 lineage forms with W006/W007). Releases per D57. The full slot table is
+- **Library:** 0.12.0 on main (SPEC 0.12; 0.7 keys read with W005, 0.9 lineage forms with W006/W007). Releases per D57. The full slot table is
   gitignored (`data/slots.json`, regenerate with `node scripts/extract-slots.mjs "$HOME/Documents/D&D/5etool_mirror/5etools-src-main/data"`
   when a test fails on a missing `meta` field); the SRD subset is committed. The Mac mirror is 5etools v2.41.2 (has `WoW`,
   2026-11-21; old copy `5etools-src-main.bak-2.38.0`). The extract script also rewrites `data/srd/slots.json` meta: revert it
@@ -38,3 +34,5 @@ Spawned: M10 site-a ✅ done, unmerged (T10.1, T10.2, T10.3a; D372–D374; tip 7
   Reserve a decision-id range per parallel worker. Parallel merges conflict in DECISIONS.md and CHANGELOG.md (keep both sides). A new fixture moves the render hash: bump `RENDER_VERSION` and the LOCK in `site/test/cache.test.ts`. M9 site workers with /ui-review ran past 300k (site-a 380k, site-b 320k): give each one task set plus one review. Size-L tasks (T7.2) ran out of room twice: split library and site into two workers up front.
   A Bash command that spells out the Google Drive path is refused by the privacy plugin (the folder name holds the account
   address): use a glob (`"$HOME"/Library/CloudStorage/GoogleDrive-*/…`) or the Obsidian vault tools for vault notes.
+
+⟳ Rename previous session → "M10 scoping and workers"  · session: local_938ebad0-b994-4d37-8085-dc95687f7f21
