@@ -5,8 +5,8 @@
 >
 > **Split by binding status (2026-11-20, /clean).** This file is the cold read: OPEN items and ⚑ flags, the standing
 > rules (format principles D1, D7–D9, D11–D12; non-goals D52, D199; checker data D35; release and alias policy D57, D113,
-> D142–D143; name and licence D135–D136; SRD names D141; site rules D88, D103, D231–D232, D240) and the work in progress (M6 "your own sources":
-> D66, D151, D154–D164, D160, D194, D205, D219, D221, D241–D243). Landed decisions that a test, hook or gate enforces
+> D142–D143; name and licence D135–D136; SRD names D141; site rules D88, D103, D231–D232, D240) and entries still live from M6 "your own sources":
+> D66, D151, D154–D164, D160, D194, D205, D219, D221). Landed decisions that a test, hook or gate enforces
 > are in `DECISIONS-settled.md`, verbatim and in their original order; each `↪` stub here names the moved ids and gist.
 > Find any id: `grep -n "D146" DECISIONS*.md`.
 > **Open the settled file** to cite a decision, to check that an idea was not already rejected, or before you change
@@ -340,21 +340,7 @@ Built in caa63f7 (library, checker, CLI, SPEC), 7d7196c (README), 30480f7 (guide
   *Rejected:* re-placing after layout only (rAF, pointerdown), as the brief guessed: the measurements were right, the CSP dropped them; `'unsafe-inline'` in the live CSP (weakens it for one overlay).
   *Enforced by:* `site/test/form.test.ts` ("D240: client code never writes a style attribute…"). *Landed:* 751c739.
 
-- **D241 — A `Subclass` line lists its class's subclasses first; other classes' follow, dimmed, still pickable. DECIDED (2026-11-20).** The class: the level block's, else the header's `Classes` (all of them). The class's own subclass from the other edition (dimmed, D219) comes before another class's; outside a short list now ranks after the other edition, for skills (D227) as well. No class known: nothing dimmed.
-  *Raw note:* (brief) "On a `Subclass` line, the list offers every subclass. It should list the subclasses of the class that line belongs to first … Dim the rest, still pickable."
-  *Rejected:* hiding other classes' subclasses (a DM may allow it, D199); ranking the edition before the class (the 2014 Wizard subclass would sit behind every 2024 subclass).
-  *Enforced by:* `site/test/complete.test.ts` ("D241…"). *Landed:* 51b7a13.
-
-- **D242 — A pick that asks a detail is written with its brackets, the cursor inside, and the list opens on its first group. DECIDED (2026-11-20).** Which names: `DETAILS` in `names.gen.ts` (names only, by printing): feats with an ability, version, cantrips or spells to pick; options with picks (a pact boon in both books); class features with options; lineage traits; the chosen forms of D195 (Pact of the Chain, Pact of the Blade, Find Familiar, Find Steed, Find Greater Steed, the Summon spells). The printing is the `|SOURCE` the pick writes, else `Rules:`, else any. Never inside brackets, never where brackets or a source already follow. Written `Name []`, the same as typing `[` (D163); a form's brackets offer no names.
-  *Raw note:* (brief) "Picking a name that takes a detail … should insert `Name [ ]` with the cursor inside the brackets … Don't add brackets to names that take none."
-  *Rejected:* brackets on every name of a kind (2014 Grappler and 2014 Agonizing Blast ask nothing); `[ ]` with a space (typing `[` writes `[]`, and a pick inside trims the spaces anyway; `Name []` approved at /ui-review round 1).
-  *Enforced by:* `site/test/complete.test.ts` ("D242…"), `site/test/names.test.ts` ("D242…"). *Landed:* 206ad04.
-
-- **D243 — Every list with a clear class filter dims what falls outside it, as the Subclass list does (D241). DECIDED (2026-11-20).** Where the line's class is clear (a level block, or the header with `Classes`), `Cantrips`, `Spells` and `Prepared` dim another class's spells, `Feature` dims another class's features and, in a level block, the species' lineage traits (review round 2; a Species block leads with the lineage traits and dims every class feature), and a plain `Options` line dims options of another class's families. All still pickable, ranked after the class's own. No filter in a Species or Background block. Ranking among dimmed rows: over the level cap last (D162), then outside the class, then the other edition. Family keys, `Feat (…)` markers, `Masteries` and a feat's class slot already list only what fits.
-  *Raw note:* (/ui-review round 1, on the Subclass item) "Make sure this change affects every line where there's a clear filter in the dropdown"; then AskUserQuestion: Spells off the class list, Class features, Plain Options line, and "Something else" (read as: any other clear filter; none left).
-  *Raw note (round 2, Feature):* "I feel like if a feature header is inside a level block, it may grey out species options for example"
-  *Rejected:* hiding another class's names (D199: a DM may allow them); dimming spells in a Species block (a species spell can come from any list).
-  *Enforced by:* `site/test/complete.test.ts` ("D243…"; the D184 test now checks the cap on Warlock spells). *Landed:* 51b7a13. /ui-review: 3 rounds, all approved (`reviews/2026-11-20-editor-bugs`).
+- ↪ D241–D243 · Subclass list order, detail picks open their brackets, class-filtered lists dim the rest · `DECISIONS-settled.md`
 
 ## Your own sources scoping (2026-11-20) ↪ D244–D251 · importer shapes, browser storage, names+options+counts, /sources page, GitHub links, ranking, per-book SRD hiding · Landed: 1031bf4 (M6, deployed 2026-11-20) · `DECISIONS-settled.md`
 
@@ -445,148 +431,4 @@ Built in caa63f7 (library, checker, CLI, SPEC), 7d7196c (README), 30480f7 (guide
   *Note for this repo:* the 0.12 `fixtures/shigen.dndpaste` also moves two invocations between L2 and L3 (`Pact of the Blade` to L2, `Agonizing Blast` to L3). character-forge kept its own build's order. Say if that move was meant as a build change.
   *Enforced by:* character-forge's `src/paste/lib.test.ts` (header, upstream hash, manifest), `dndpaste.test.ts` and `replayInput.test.ts` (a 0.12 paste maps as its 0.7 twin).
 
-## Notes after 0.12.0 (2026-11-29) — mechanism: Francesco's notes in chat at /start, a read-only diagnosis, then AskUserQuestion, 1 round (4 questions), overseer
-
-- **D371 — His eight notes after 0.12.0 become M10, in two workers; the four open calls are settled. DECIDED (2026-11-29).**
-  *AMENDED → D382 (2026-11-30):* no Homebrew switch per book.
-  Fix-now (site-a, ids D372–D379): the Gear line opening the Ability scores menu (`acScore` survives the key and name
-  paths in `ac.ts`); a "Go back" from /sources to the build, with the build kept loaded instead of offered as a Restore;
-  classes from your own sources (Demon Hunter in `WoW`) in the Start a build pickers, top and bottom, laid out like a
-  table class. /sources (site-b, ids D380–D389): Group by becomes three chips, Book, Source and Kind, each on or off,
-  dragged to set the nesting order (all off is a flat list); a book is tagged Homebrew when it's added (a code the site's
-  book list doesn't know, or a link to a homebrew repo), with a switch per book to correct it; one search field matches
-  a book's name or code, with tag chips (Core, Official, Homebrew, Setting, UA) and "Turn all on / off" for the results;
-  an optional GitHub token field, kept in this browser only and sent only to `api.github.com`, lifts the 60-reads-an-hour
-  cap (GitHub counts unsigned reads per network address, so the site can't exempt a device on its own).
-  *Raw note:* "rework the group by tools: all three (book, source, kind) becomes viable grouping options and can be always
-  applied all; dragging and sorting them could change the grouping order" · "there is no way to separate homebrew books
-  from official ones when importing them from 5etools" · "there should be a way to search a book in sources to single it
-  out and turn it off or on, or even search some shared property (ex. core, or homebrew)" · "settings should have a "go
-  back" button and the current build should just stay loaded, not be ask to be restored when exiting the settings" · "the
-  homebrew 5etools repo doesn't respond and now returns a hourly limit for github message; can we exclude my device from
-  the limits safely?"; picked "Toggle + drag", "Auto + manual switch", "Name/code + tags, bulk on/off", "Optional token,
-  browser only" (all Recommended).
-  *Rejected:* all three always nested, drag only (no flat or two-level view); a jam first; Homebrew tag auto only or
-  manual only; search by name/code only; reading repos through a CDN mirror (a third-party host in the CSP, stale
-  listings), or CDN plus token.
-  *Amends:* D253, D267 (the Book/Source lens and the Kinds switch). D103 and D160 stand: the UI never names 5etools.
-  *Enforced by:* PLAN M10.
-- **D372 — A score list never outlives its line: past the score and bonus lists the editor's list forgets them, and a click in the text closes the method list. DECIDED (2026-11-29).**
-  T10.1. `complete()` in `site/src/client/ac.ts` resets `acScore` and `acSwap` once neither the score fill nor the bonus
-  list takes the caret, so the key and name paths draw their own rows. A click in the textarea closes a method list
-  opened from the Scores chip (it stays open while its own arrows move, D323).
-  *Raw note:* the Gear line (cursor after `Gear:`) opened the "Ability scores" method menu.
-  *Rejected:* resetting in `acDraw` only (the stale state would still steer Tab and Enter).
-  *Enforced by:* `site/test/ac.test.ts` (mountAc on a small fake DOM), /ui-review 2026-11-29-m10-site-a r1.
-- **D373 — The way back from /sources is a chevron on the title's left, and the build comes back loaded. DECIDED (2026-11-29).**
-  T10.2. A plain click on any link to /sources records the page it left (path, query, hash) in this tab's
-  sessionStorage (`dndpaste.sources-from`, `site/src/client/back.ts`); /sources then shows a chevron link on the left of
-  "Your sources" to that page, labelled "Back to your build" from the editor and "Go back" elsewhere (tooltip and
-  screen readers). Opened directly, no chevron. Leaving the editor this way fires `BEFORE_RELOAD`, so the draft is
-  handed over as for an update reload (D139) and the editor puts it back with no Restore bar. A page restored whole
-  on Back clears the flag. The Restore offer (D102) stays for a closed tab or a later visit. A plain link, not
-  `history.back()`: /sources' own anchors add history entries.
-  *Raw note:* "settings should have a "go back" button and the current build should just stay loaded, not be ask to be
-  restored when exiting the settings"; review r1: "Instead of Back to your build, remove the line and have a chevron
-  on the left of the title".
-  *Rejected:* a text link above the title (r1); `history.back()`; restoring silently on any same-tab return.
-  *Enforced by:* `site/test/back.test.ts`, /ui-review 2026-11-29-m10-site-a r1–r2.
-- **D374 — Classes from your own sources are choices in Start a build, written `Name|SOURCE` and laid out from their own table. DECIDED (2026-11-29).**
-  T10.3 (a). `merge()` returns `classes` (every class of yours, a thin one too). Every class picker lists them after the
-  bundled classes under "From your sources", as `Name (CODE)`, minus a bundled class's own printing.
-  `presetFor` resolves a `|SOURCE` ref through `ghost.ts tableFor`, so owed keys come from that class's table. A class
-  with no table sets its levels only. With a source added, the form loads the names at once so the pickers have them.
-  An Other class typed with a code is laid out from that book's table too.
-  *Raw note:* Demon Hunter from a `WoW` homebrew source should work in both pickers.
-  *Open, to a fresh worker (Francesco's split, 2026-11-29):* (b) the level-up writes `|XPHB` for a class of yours
-  (`levelup.ts classRef`, `known`); (c) the class's blocks and counts are wrong because the reader doesn't resolve
-  `_copy` (the WoW Demon Hunter copies Ranger|XPHB). Hand-over note in the overseer's notes folder.
-  *Enforced by:* `site/test/ownclass.test.ts` (fixture class + the real WoW file when the mirror is there), /ui-review r1.
-- **D375 — A copy (`_copy`) reads as its base: the reader resolves it, and the site fills an open copy from your other sources, else a bundled class. DECIDED (2026-11-30).**
-  T10.3 (c). `extractSlots` resolves `_copy` for classes, subclasses, species, backgrounds, feats and optional features:
-  the base's fields (never its SRD flags, page or reprints), the copy's own over them, then `_mod`'s list modes,
-  `replaceTxt` and `setProp`; chains resolve from the root, a loop stays open. A class reads each listed feature under
-  the class that feature names (`Favored Enemy|Ranger|XPHB|1`). Every copy carries `copyOf`; one whose base isn't in its
-  data keeps only the fields its own data gives and is marked `copyOpen` (a class also lists the base features it names,
-  `inherits`). The new `fillCopies(table, bases)` completes it. The site's `merge` fills from your visible sources first,
-  then from `copybase.gen.ts` (the 24 bundled classes as slot entries plus the supplement, generated by `presets.mjs`,
-  in yours.js only: 95 KB of its 150 KB cap). `presetRows` looks the supplement up by the copy's base too, and your
-  classes now get the supplement (Masteries for Paladin, Ranger, Rogue; the Wizard's spellbook). `isWholeList` takes a
-  copy's 2024 base as its twin. `scripts/extract-slots.mjs` runs the same function, so the full table agrees.
-  *Raw note:* the WoW Demon Hunter's level blocks are wrong (no skills, gear, casting or Masteries counts).
-  *Rejected:* asking visitors to add the base's data too (a reskin file alone would stay broken); filling at preset level
-  (owes mixes the copy's own feature list with the base's progressions, which a preset can't separate); bundling the
-  base classes into form.js (over its cap).
-  *Note:* a source added before this build keeps its old reading: add it again. The full 5etools table changes too
-  (152 subclasses, 26 backgrounds, 22 species, the 13 WoW classes gain their base's fields): regenerate `data/slots.json`.
-  *Enforced by:* `test/extract.test.ts` (D375 ×4, the real WoW file when the mirror is there), `site/test/copyclass.test.ts`,
-  `site/test/preset.test.ts` (D115 covers `copybase.gen.ts`), /ui-review 2026-11-29-m10-site-a2 r1.
-- **D376 — The level-up writes a class with its own book and owes its own table's keys. DECIDED (2026-11-30).**
-  T10.3 (b). `classRef`: as `Classes:` writes it; a class that isn't bundled and has no book there takes a level header's
-  (`L1 Demon Hunter|WoW`); a bare name resolves through `tableFor` (a bundled class by the edition's book, else a class of
-  yours), never `|XPHB` by default. The owed keys come from `presetFor` / `tableFor` with that book. Two runs with the same
-  name and different books are two classes (`Paladin|WoW` is not `Paladin|XPHB`). A bundled class written bare in
-  `Classes:` stays bare (D310's test).
-  *Raw note:* the level-up buttons write `|XPHB` for a class of yours and give it no keys.
-  *Rejected:* taking a header's book for a bundled class too (would rewrite bare bundled runs).
-  *Enforced by:* `site/test/copyclass.test.ts`, `site/test/levelup.test.ts`, /ui-review r1.
-- **D377 — Two classes on the level-up lens with one name say their book: `Paladin (XPHB) 2`, `Paladin (MYHB) 2`. DECIDED (2026-11-30).**
-  Only when the names clash; one Paladin stays `Paladin`. As Start a build names your classes (D374).
-  *Rejected:* always showing the book (noise on every chip).
-  *Enforced by:* `site/test/copyclass.test.ts`, /ui-review r1 (approved).
-- **D378 — Dev only: `UI_REVIEW_PROJECT` in `.dev.vars` names a worktree to the review kit server (default `dndpaste`). DECIDED (2026-11-30).**
-  Two workers' reviews ran at once (site-b held `dndpaste`); a word of 1–40 `[\w.-]` characters, else the default.
-  *Enforced by:* `site/test/devreview.test.ts`.
-
-- **D380 — Group by is three chips, Book, Source and Kind; every row's switch acts on what the row covers. DECIDED (2026-11-30).**
-  Each chip is on or off and is dragged (or Shift + arrows) to set the nesting order; the choice is kept in this browser
-  (`dndpaste.sources.group`), and the old lens and Kinds switch carry over as chips. What is off is stored as
-  `source|BOOK|kind` keys with `*` for any; turning part of a wider key on splits it into narrower ones. The old
-  `offBooks` / `offPairs` are still read and written empty.
-  *Raw note:* "rework the group by tools: all three (book, source, kind) becomes viable grouping options and can be always
-  applied all; dragging and sorting them could change the grouping order"; /ui-review r1 approved (desktop and phone,
-  nesting, the split switch).
-  *Rejected:* a separate stored switch per grouping (the same book would be off in one view and on in another).
-  *Amends:* D253, D267. *Enforced by:* `site/test/sources.test.ts` (D380 tests).
-- **D381 — With all three chips off the list is flat: one row per source, book and kind. DECIDED (2026-11-30).**
-  Under Book the categories always show; a source at the top level keeps its own switch, Check now and Remove, and a
-  source row lower down is only a switch.
-  *Raw note:* r1 "Unclear, not sure what feedback this is related to"; r2 approved with the card rewritten.
-  *Rejected:* one row per book when all are off (it is already what Book alone shows). *Enforced by:*
-  `site/test/sources.test.ts`.
-- **D382 — A book is tagged Homebrew automatically, and there is no switch per book for now. DECIDED (2026-11-30).**
-  Homebrew: a code the site's book list doesn't know, a Homebrew-type book, or a book from a link whose repository name
-  says homebrew or brew. The tag sets the category and the search tag. Nothing about it is stored.
-  *Raw note:* "Remove it for now" (r1 Revert on the row button); picked "Only the row button".
-  *Rejected:* removing the automatic tag and the Homebrew search tag too; the built per-book switch (removed; in git
-  history at 597b0f5 if it comes back).
-  *Amends:* D371. *Enforced by:* `site/test/sources.test.ts` (D382: no button on a book row).
-- **D383 — One search field matches a book's title or code, with tag chips and Turn all on / off. DECIDED (2026-11-30).**
-  Every word must match. Tags Core, Official, Homebrew, Setting, UA: with several on, any of them. Official leaves out
-  Unearthed Arcana and Homebrew. Words and tags combine; the two buttons act on the books found.
-  *Raw note:* "there should be a way to search a book in sources to single it out and turn it off or on, or even search
-  some shared property (ex. core, or homebrew)"; r1 approved.
-  *Rejected:* a book needing every tag that is on (the tags rarely overlap). *Enforced by:* `site/test/sources.test.ts`.
-- **D384 — Open and folded rows are remembered separately while searching and while browsing. DECIDED (2026-11-30).**
-  A search opens the rows it found without disturbing the browsing view.
-  *Rejected:* one shared state (a search would leave the list unfolded). *Enforced by:* `site/test/sources.test.ts`.
-- **D385 — An optional GitHub token, kept in this browser only, lifts the hourly limit. DECIDED (2026-11-30).**
-  Stored in localStorage (`dndpaste.github.token`), sent only as `Authorization` to `https://api.github.com`, never to
-  the raw-file host or this site, never across a redirect: a moved repository is read once more without it. A pasted
-  link whose part decodes to `.`, `..`, nothing or something with `/` is refused. The field sits outside the link's
-  form; no message holds the token; messages name where the field is. Known, accepted: a moved repository costs one
-  unsigned call per listing, and a GitHub pace refusal with no `retry-after` reads as a token refusal.
-  *Raw note:* "can we exclude my device from the limits safely?"; picked "Optional token, browser only"; fresh-eyes
-  passed (2026-11-29, after fixes); r1 approved, "I think we can remove this message" then "Ignore it".
-  *Rejected:* a CDN mirror (D371); following redirects with the token; failing moved repositories while a token is saved.
-  *Enforced by:* `site/test/sources.test.ts` (D385 tests), the CSP's `connect-src`.
-- **D386 — A GitHub folder's changed subfolders are listed in one recursive call. DECIDED (2026-11-30).**
-  One call per subfolder spent 45 of the 60 hourly reads on his homebrew link; now an add is two. A listing GitHub cuts
-  short falls back to one call per changed subfolder.
-  *Raw note:* "the homebrew 5etools repo doesn't respond and now returns a hourly limit for github message".
-  *Rejected:* one call per subfolder. *Enforced by:* `site/test/sources.test.ts` (D249/D386).
-- **D387 — File downloads are retried, every request has a time limit, and messages say what happened. DECIDED (2026-11-30).**
-  Three tries on a dropped connection, a 429 or a server error; 30 s a request; a file GitHub sent that the page can't
-  read is said as that. API listing calls are not retried (each costs a read; the next visit checks again).
-  *Raw note:* "the homebrew 5etools repo doesn't respond".
-  *Rejected:* one "GitHub didn't answer" for every failure. *Enforced by:* `site/test/sources.test.ts` (D385, D387).
+## M10 — notes after 0.12.0 (2026-11-29) ↪ D371–D378, D380–D387 · scope; score list reset, back chevron, your classes and `_copy`, level-up book; /sources groups, Homebrew tag, search, GitHub token · `DECISIONS-settled.md`

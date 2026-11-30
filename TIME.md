@@ -1,5 +1,10 @@
 # Time log
 
+## 2026-11-30
+- 10:33–10:40 (0h07m) — Merge M10 and release 0.13.0
+
+**Day total: 0h07m**
+
 ## 2026-11-29
 - 14:42–10:27 (Nov 30) — M10 scoping and workers ⚑ spans Nov 30, not counted in day total
 
