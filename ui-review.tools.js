@@ -210,7 +210,11 @@ const srcOpen = async (x, id) => {
 // D383: the search as typed, and the tag chips on.
 const srcFind = async (x, q, tags = []) => {
   const f = document.querySelector('#src-find'); if (!f) return
-  for (const t of document.querySelectorAll('.srcp [data-tag]')) if ((t.getAttribute('aria-pressed') === 'true') !== tags.includes(t.dataset.tag)) t.click()
+  // Each press redraws the chips, so each one is looked up again.
+  for (const name of [...document.querySelectorAll('.srcp [data-tag]')].map((t) => t.dataset.tag)) {
+    const t = document.querySelector(`.srcp [data-tag="${name}"]`)
+    if (t && (t.getAttribute('aria-pressed') === 'true') !== tags.includes(name)) t.click()
+  }
   const g = document.querySelector('#src-find')
   if (g.value !== q) { g.focus(); g.value = q; g.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' })) }
   await x.sleep(150)
@@ -556,11 +560,6 @@ uiReview.config({
       await srcFind(x, ''); await srcOpen(x, '/k:spells/c:Homebrew')
     },
     'm10-flat': async (x) => { dropTestToken(); await srcHomebrew(x, 'm10-flat'); if (await srcGroups(x, '-book,-source,-kind', 'm10-flat-g')) return; await srcFind(x, '') },
-    'm10-hb': async (x) => {
-      dropTestToken(); await srcHomebrew(x, 'm10-hb'); if (await srcGroups(x, 'book,-source,-kind', 'm10-hb-g')) return
-      await srcFind(x, ''); await srcOpen(x, '/c:Homebrew')
-      document.querySelector('.srcp [data-hb="MYHB"]')?.scrollIntoView({ block: 'center' })
-    },
     'm10-find': async (x) => {
       dropTestToken(); await srcHomebrew(x, 'm10-find'); if (await srcGroups(x, 'book,-source,-kind', 'm10-find-g')) return
       await srcFind(x, 'hand')
@@ -568,6 +567,24 @@ uiReview.config({
     'm10-tags': async (x) => {
       dropTestToken(); await srcHomebrew(x, 'm10-tags'); if (await srcGroups(x, 'book,-source,-kind', 'm10-tags-g')) return
       await srcFind(x, '', ['Core', 'Homebrew'])
+    },
+    // D380: XPHB held by two sources (the SRD and a second test file), off as a book, then on again in the file only.
+    'm10-split': async (x) => {
+      dropTestToken(); await srcHomebrew(x, 'm10-split')
+      if (!(await srcIdb('readonly')).some((r) => r.name === 'core-extra.txt')) {
+        srcDrop(document, 'Spell: Test Ward|XPHB [1; Wizard]\n', 'core-extra.txt')
+        for (let i = 0; i < 40 && !(await srcIdb('readonly')).some((r) => r.name === 'core-extra.txt'); i++) await x.sleep(100)
+        await x.sleep(200)
+      }
+      if (await srcGroups(x, 'book,source,-kind', 'm10-split-g')) return
+      await srcFind(x, ''); await srcOpen(x, '/c:Core'); await srcOpen(x, '/c:Core/b:XPHB')
+      const book = () => document.querySelector('.srcp [data-sw="/c:Core/b:XPHB"]')
+      const mine = () => [...document.querySelectorAll('.srcp [data-sw^="/c:Core/b:XPHB/"]')].find((b) => /core-extra/.test(b.getAttribute('aria-label') || ''))
+      const state = (b) => b?.getAttribute('aria-checked')
+      if (state(book()) === 'mixed' && state(mine()) === 'true') return
+      if (state(book()) !== 'false') { book()?.click(); await x.sleep(150) }
+      if (state(book()) !== 'false') { book()?.click(); await x.sleep(150) }
+      await srcOpen(x, '/c:Core/b:XPHB'); mine()?.click(); await x.sleep(150)
     },
     'm10-token': async (x) => {
       if (dropTestToken() && reloadOnce('m10-token')) return

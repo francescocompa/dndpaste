@@ -763,7 +763,7 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 .srcp .nc { padding-left: 24px; }
 .srcp .nc .nd { border-bottom: 0; border-top: 1px dashed var(--rule); }
 .srcp .srow > .nc { padding-left: 24px; margin-top: 4px; }
-.srcp .nh { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 9px 10px 9px 0; font: 13.5px/1.4 var(--sans); }
+.srcp .nh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 9px 10px 9px 0; font: 13.5px/1.4 var(--sans); }
 .srcp .nc .nh { padding: 6px 10px 6px 0; }
 .srcp .nb { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .srcp button.nb { cursor: pointer; }
@@ -775,9 +775,6 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 .srcp .nd.off > .nh .t, .srcp .nd.off > .nh small { color: var(--mute); }
 .srcp .nd.off > .nh .t { opacity: 0.75; }
 .srcp .ex { display: inline-flex; padding: 2px; margin: -2px 0 -2px -4px; border: 0; background: none; color: var(--mute); cursor: pointer; border-radius: 4px; }
-/* A book's Homebrew tag, a switch of its own (D382). */
-.srcp .hbt { padding: 3px 8px; border: 1px dashed var(--rule); border-radius: 999px; background: none; color: var(--mute); font: 11.5px/1 var(--sans); cursor: pointer; white-space: nowrap; }
-.srcp .hbt.on { border-style: solid; border-color: var(--src, var(--acc)); color: var(--fg); background: color-mix(in srgb, var(--acc) 10%, transparent); }
 
 /* The GitHub token, folded under the link field (D385). */
 .srcp .tok { border-top: 1px solid var(--rule); border-bottom: 0; }
@@ -834,8 +831,5 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
   .srcp .sh .grow { display: none; }
   .srcp .sh .gcs { flex: 1; }
   .srcp .nc, .srcp .srow > .nc { padding-left: 12px; }
-  .srcp .nh { grid-template-columns: minmax(0, 1fr) auto; }
-  .srcp .nh > .hbt { grid-column: 1; grid-row: 2; justify-self: start; margin-left: 22px; }
-  .srcp .nh > .tgb { grid-column: 2; grid-row: 1 / span 2; }
   .srcp .fb, .srcp .fin { padding-left: 0; }
 }

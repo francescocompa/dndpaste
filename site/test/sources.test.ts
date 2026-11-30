@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import * as N from "../src/names.gen.ts";
 import { bookPair, counts, dropVariants, keepTable, merge, offKeys, offTest, readPlain, readText, srcPair, NO_SWITCHES, OWN_2014, OWN_2024 } from "../src/yours.ts";
 import type { SourceRec, Switches } from "../src/yours.ts";
-import { homebrewLink, listHtml, readGroups, setOn, setResults, tagger, toggleHomebrew, toggleNode } from "../src/sourcesview.ts";
+import { flipKey, homebrewLink, listHtml, readGroups, setOn, setResults, tagger, toggleNode } from "../src/sourcesview.ts";
 import type { View } from "../src/sourcesview.ts";
 import { failure, fetchLink, folderFile, getToken, isToken, parseLink, setToken } from "../src/client/github.ts";
 import { spotAt, suggest, sourceFor } from "../src/client/complete.ts";
@@ -227,25 +227,20 @@ test("D380: a row's switch turns off what it covers and nothing else; turning on
   assert.deepEqual(offKeys(setOn(v2, [{ b: "MYHB" }], true)), ["s2|*|*"]);
 });
 
-test("D382: Homebrew on add (an unknown code, a homebrew repository), a switch per book; it feeds the categories and tags", () => {
+test("D382: Homebrew on add (an unknown code, a homebrew repository); it feeds the categories and tags, with no switch per book", () => {
   assert.equal(homebrewLink("https://github.com/SomeOne/homebrew"), true);
   assert.equal(homebrewLink("https://github.com/o/my-brew/tree/main/x"), true);
   assert.equal(homebrewLink("https://github.com/o/data/tree/main/class"), false);
   const s = twoSources();
-  const t = tagger(s, NO_SWITCHES);
+  const t = tagger(s);
   assert.equal(t.isHb("MYHB"), true, "a code the site doesn't list");
   assert.equal(t.isHb("XPHB"), false);
-  assert.equal(t.can("XPHB"), false, "an official book has no Homebrew switch");
   const hbRepo = [...s, src(xphbSpells(), { id: "s3", name: "x/homebrew", type: "link", link: { url: "https://github.com/x/homebrew", kind: "folder", path: "", checked: null, copy: "" } })];
-  assert.equal(tagger(hbRepo, NO_SWITCHES).isHb("XPHB"), true, "a homebrew repository's books");
+  assert.equal(tagger(hbRepo).isHb("XPHB"), true, "a homebrew repository's books");
   const v = view({ sources: s, flips: new Set(["/c:Homebrew"]) });
-  assert.match(listHtml(v), /data-hb="MYHB" aria-pressed="true"/);
-  const un = toggleHomebrew(v, "MYHB");
-  assert.deepEqual(un.notHb, ["MYHB"]);
-  assert.equal(tagger(s, un).category("MYHB"), "Other books", "unmarked: back to Other books");
-  assert.deepEqual(toggleHomebrew({ ...v, sw: un }, "MYHB").notHb, [], "marked again: the automatic tag, nothing kept");
-  assert.deepEqual(tagger(s, NO_SWITCHES).tags("XPHB"), ["Core", "Official"]);
-  assert.deepEqual(tagger(s, NO_SWITCHES).tags("MYHB"), ["Homebrew"]);
+  assert.doesNotMatch(listHtml(v), /data-hb|class="hbt/, "no Homebrew button on a book row");
+  assert.deepEqual(tagger(s).tags("XPHB"), ["Core", "Official"]);
+  assert.deepEqual(tagger(s).tags("MYHB"), ["Homebrew"]);
 });
 
 test("D383: the search matches a book's title or code, tags narrow it, Turn all on / off acts on what it found", () => {
@@ -262,6 +257,18 @@ test("D383: the search matches a book's title or code, tags narrow it, Turn all 
   const off = setResults(v, false);
   assert.deepEqual(offKeys(off), ["*|XPHB|*"]);
   assert.deepEqual(offKeys(setResults({ ...v, sw: off }, true)), []);
+});
+
+test("D384: a row opened or folded while browsing and while searching is remembered separately", () => {
+  const s = twoSources();
+  const open = (v: View) => /aria-expanded="(true|false)" data-open="\/c:Core"/.exec(listHtml(v))?.[1];
+  const opened = new Set([flipKey(view({ sources: s }), "/c:Core")]);
+  assert.equal(open(view({ sources: s })), "false");
+  assert.equal(open(view({ sources: s, flips: opened })), "true", "opened while browsing");
+  assert.equal(open(view({ sources: s, query: "player", flips: opened })), "true", "a search opens what it found");
+  const both = new Set([...opened, flipKey(view({ sources: s, query: "player" }), "/c:Core")]);
+  assert.equal(open(view({ sources: s, query: "player", flips: both })), "false", "folded in the search");
+  assert.equal(open(view({ sources: s, flips: both })), "true", "still open when browsing");
 });
 
 test("D248: GitHub links: files, folders, raw files; nothing else", () => {

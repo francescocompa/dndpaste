@@ -8,7 +8,7 @@ import { esc, icon } from "../render.ts";
 import { builtinBookKinds, counts } from "../yours.ts";
 import type { Names, SourceRec, Switches } from "../yours.ts";
 import { NO_SWITCHES } from "../yours.ts";
-import { DEFAULT_GROUPS, flipKey, groupsKey, listHtml, readGroups, setResults, toggleHomebrew, toggleNode, treeHtml } from "../sourcesview.ts";
+import { DEFAULT_GROUPS, flipKey, groupsKey, listHtml, readGroups, setResults, toggleNode, treeHtml } from "../sourcesview.ts";
 import type { Dim, Group, Tag, View } from "../sourcesview.ts";
 import { AddError, fromFile, fromFolder, fromLink, recheck } from "./sync.ts";
 import { getToken, isToken, setToken } from "./github.ts";
@@ -63,7 +63,7 @@ function start(): void {
   const draw = () => {
     const view = viewNow();
     const act = document.activeElement as HTMLElement | null;
-    const focused = act?.closest<HTMLElement>("[data-dim],[data-tag],[data-all],[data-open],[data-sw],[data-hb],[data-source],[data-builtin],[data-check],[data-remove],[data-remove-no],[data-remove-yes]");
+    const focused = act?.closest<HTMLElement>("[data-dim],[data-tag],[data-all],[data-open],[data-sw],[data-source],[data-builtin],[data-check],[data-remove],[data-remove-no],[data-remove-yes]");
     const sel = focused ? [...focused.attributes].find((a) => a.name.startsWith("data-")) : null;
     const find = act?.id === "src-find" ? act as HTMLInputElement : null;
     const caret = find ? [find.selectionStart, find.selectionEnd] : null;
@@ -226,7 +226,6 @@ function start(): void {
       if (v.flips.has(k)) v.flips.delete(k); else v.flips.add(k);
       draw();
     } else if (d.sw) await saveSwitches(toggleNode(view, d.sw));
-    else if (d.hb) await saveSwitches(toggleHomebrew(view, d.hb));
     else if (d.builtin) await saveSwitches({ ...v.sw, builtin: !v.sw.builtin });
     else if (d.source) {
       const s = v.sources.find((x) => x.id === d.source);

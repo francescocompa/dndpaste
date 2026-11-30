@@ -84,24 +84,18 @@ export const homebrewLink = (url: string | undefined): boolean => {
   return !!l && /homebrew|(^|[-_.])brew([-_.]|$)/i.test(l.repo);
 };
 export interface Tagger {
-  /** Tagged Homebrew when added: a code the site's book list doesn't know, a Homebrew book, or a homebrew repository's. */
-  auto(code: string): boolean;
+  /** Tagged Homebrew: a code the site's book list doesn't know, a Homebrew book, or a homebrew repository's. */
   isHb(code: string): boolean;
-  /** The book shows a Homebrew switch: it isn't one of the site's own official books, or it was switched. */
-  can(code: string): boolean;
   category(code: string): string;
   tags(code: string): Tag[];
 }
-export function tagger(sources: readonly SourceRec[], sw: Switches): Tagger {
+export function tagger(sources: readonly SourceRec[]): Tagger {
   const fromLink = new Set<string>();
   for (const s of sources) if (s.type === "link" && homebrewLink(s.link?.url)) for (const code of counts(s.table).books.keys()) fromLink.add(code);
-  const hb = new Set(sw.hb ?? []), not = new Set(sw.notHb ?? []);
   const official = (c: string) => { const t = bookOf(c)?.type; return t && t !== "Homebrew" ? t : null; };
-  const auto = (c: string) => !official(c) || fromLink.has(c);
-  const isHb = (c: string) => (hb.has(c) ? true : not.has(c) ? false : auto(c));
+  const isHb = (c: string) => !official(c) || fromLink.has(c);
   return {
-    auto, isHb,
-    can: (c) => auto(c) || hb.has(c) || not.has(c),
+    isHb,
     category: (c) => (isHb(c) ? "Homebrew" : official(c) ?? "Other books"),
     tags: (c) => {
       if (isHb(c)) return ["Homebrew"];
@@ -116,16 +110,6 @@ export function tagger(sources: readonly SourceRec[], sw: Switches): Tagger {
     },
   };
 }
-/** A book's Homebrew switch flipped; only a choice unlike the tag given when it was added is kept. */
-export function toggleHomebrew(v: View, code: string): Switches {
-  const t = tagger(v.sources, v.sw);
-  const next = !t.isHb(code);
-  const hb = new Set(v.sw.hb ?? []), not = new Set(v.sw.notHb ?? []);
-  hb.delete(code); not.delete(code);
-  if (next !== t.auto(code)) (next ? hb : not).add(code);
-  return { ...v.sw, hb: [...hb].sort(), notHb: [...not].sort() };
-}
-
 // ---- what the list counts: one atom per source, book and kind (D380) ----
 
 interface Atom { s: string; b: string; k: Kind; n: number; on: boolean }
@@ -144,7 +128,7 @@ function world(v: View): World {
       else atoms.push({ s: "srd", b, k, n, on: !isOff("srd", b, k) });
     }
   }
-  return { v, atoms, replaced, builtKinds, tag: tagger(v.sources, v.sw) };
+  return { v, atoms, replaced, builtKinds, tag: tagger(v.sources) };
 }
 
 /** D383: a search or a tag chip is on. */
@@ -343,10 +327,8 @@ function rowHtml(w: World, nd: Node): string {
   const main = nd.children.length
     ? `<button type="button" class="nb" aria-expanded="${open}" data-open="${esc(nd.id)}"><span class="chev">${icon(open ? "chevron-down" : "chevron-right")}</span>${lead}${text}</button>`
     : `<div class="nb">${lead}${text}</div>`;
-  const hb = nd.type === "book" && w.tag.can(nd.key)
-    ? `<button type="button" class="hbt${w.tag.isHb(nd.key) ? " on" : ""}" data-hb="${esc(nd.key)}" aria-pressed="${w.tag.isHb(nd.key)}" title="Tag this book as homebrew">Homebrew</button>` : "";
   const swLabel = nd.type === "atom" ? `${kindLabel(a.k)} in ${label}, ${sourceName(v, a.s)}` : nd.type === "cat" ? `${label} books` : label;
-  return `<div class="nd ${nd.type}${st === "off" ? " off" : ""}"><div class="nh">${main}${hb}${sw(`data-sw="${esc(nd.id)}"`, st === "on" ? true : st === "off" ? false : "mixed", swLabel)}</div>` +
+  return `<div class="nd ${nd.type}${st === "off" ? " off" : ""}"><div class="nh">${main}${sw(`data-sw="${esc(nd.id)}"`, st === "on" ? true : st === "off" ? false : "mixed", swLabel)}</div>` +
     `${open ? `<div class="nc">${nd.children.map((c) => rowHtml(w, c)).join("")}</div>` : ""}</div>`;
 }
 

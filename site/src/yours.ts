@@ -78,9 +78,6 @@ export interface Switches {
   offPairs: string[];
   /** D380: what is off, one key per source, book and kind, `*` for any (`offKey`). */
   off?: string[];
-  /** D382: books marked Homebrew by hand, and books unmarked by hand. */
-  hb?: string[];
-  notHb?: string[];
 }
 export const NO_SWITCHES: Switches = { builtin: true, offBooks: [], offPairs: [] };
 /** The `offPairs` key of a source (its id, or `srd` for the SRD names) and a kind. */
