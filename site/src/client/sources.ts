@@ -44,7 +44,8 @@ function start(): void {
   if (!page || !list || !add) return;
   const out = add.querySelector<HTMLElement>(".addout") as HTMLElement;
   const fileWay = add.querySelector<HTMLElement>(".way-file") as HTMLElement;
-  const linkWay = add.querySelector<HTMLFormElement>(".way-link") as HTMLFormElement;
+  // The link form and, outside it, the token fold; the form's submit bubbles up to this.
+  const linkWay = add.querySelector<HTMLElement>(".way-link") as HTMLElement;
   const input = add.querySelector<HTMLInputElement>("input[type=file]") as HTMLInputElement;
   const linkIn = add.querySelector<HTMLInputElement>("#src-link") as HTMLInputElement;
   const drop = add.querySelector<HTMLElement>(".drop") as HTMLElement;
@@ -152,8 +153,8 @@ function start(): void {
       linkIn.value = "";
     } catch (err) {
       say(err instanceof AddError ? esc(err.message) : "This link could not be added. Try again.", true);
-      // D385: the limit's message points at the token, so the token's fold opens.
-      if (err instanceof AddError && /hourly limit for this browser/.test(err.message) && tok) tok.open = true;
+      // D385: a message about the token, or the limit it lifts, opens the token's fold.
+      if (err instanceof AddError && /hourly limit for this browser|your token/.test(err.message) && tok) tok.open = true;
     }
     if (btn) btn.disabled = false;
   });

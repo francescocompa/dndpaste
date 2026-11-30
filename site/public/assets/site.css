@@ -677,7 +677,7 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 /* Add a source: File | GitHub link, the drop zone (D252). */
 .srcp .add { display: grid; gap: 10px; padding: 14px 0 18px; border-top: 1px solid var(--rule); }
 .srcp .addh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.srcp .way-file, .srcp .way-link { display: grid; gap: 10px; }
+.srcp .way-file, .srcp .way-link, .srcp .way-link > form { display: grid; gap: 10px; }
 .srcp [hidden] { display: none !important; }
 .srcp .drop { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px dashed var(--rule); border-radius: 8px; font: 13px/1.45 var(--sans); color: var(--mute); }
 .srcp .drop.over { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 6%, transparent); }

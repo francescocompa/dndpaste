@@ -39,12 +39,20 @@ const TRIES = 3;
 
 export interface Link { owner: string; repo: string; ref: string | null; path: string; kind: "file" | "folder" | "unknown" }
 
+/** One part of an address, decoded; null when it would change which address a call goes to: a part that decodes to
+ *  `.`, `..`, nothing or something with a `/` in it would climb out of the repository's own path (D385). */
+function part(s: string): string | null {
+  try { const d = decodeURIComponent(s); return d && d !== "." && d !== ".." && !d.includes("/") ? d : null; } catch { return null; }
+}
+
 /** A GitHub address → its parts, or null when it isn't one this page can read. */
 export function parseLink(input: string): Link | null {
   let u: URL;
   try { u = new URL(input.trim()); } catch { return null; }
   if (u.protocol !== "https:") return null;
-  const seg = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  const parts = u.pathname.split("/").filter(Boolean).map(part);
+  const seg = parts.filter((s): s is string => s !== null);
+  if (seg.length !== parts.length) return null;
   const name = /^[\w.-]+$/;
   if (u.hostname === "raw.githubusercontent.com") {
     if (seg.length < 4 || !name.test(seg[0]) || !name.test(seg[1])) return null;
@@ -57,6 +65,7 @@ export function parseLink(input: string): Link | null {
   if (u.hostname !== "github.com" && u.hostname !== "www.github.com") return null;
   if (seg.length < 2 || !name.test(seg[0]) || !name.test(seg[1])) return null;
   const repo = seg[1].replace(/\.git$/, "");
+  if (part(repo) === null) return null;
   if (seg.length === 2) return { owner: seg[0], repo, ref: null, path: "", kind: "folder" };
   if ((seg[2] === "tree" || seg[2] === "blob" || seg[2] === "raw") && seg.length >= 4) {
     return { owner: seg[0], repo, ref: seg[3], path: seg.slice(4).join("/"), kind: seg[2] === "tree" ? "folder" : "file" };
@@ -89,6 +98,9 @@ export interface Fetched {
   state: Pick<LinkState, "etag" | "shas" | "trees" | "kind" | "path">;
 }
 
+/** Where the token's field is, for messages that show elsewhere on the page too (the list's failed-check line). */
+const TOKEN_AT = "under Add a source › GitHub link";
+
 /**
  * What to tell the visitor when GitHub says no (D249, D387): plain words for what happened, never the raw status.
  * `signed`: the call carried the token. `file`: a file download, named in the message.
@@ -96,7 +108,7 @@ export interface Fetched {
 export function failure(res: Response, signed = false, file = ""): LinkError {
   const what = file ? `GitHub couldn't send ${file}` : "";
   if (res.type === "opaqueredirect") return new LinkError("GitHub sent this link somewhere else; the repository may have moved. Paste its current link.");
-  if (res.status === 401) return new LinkError(signed ? "GitHub didn't accept your token. Check it below, or remove it." : "GitHub asked to sign in for this link.");
+  if (res.status === 401) return new LinkError(signed ? `GitHub didn't accept your token. Replace or remove it ${TOKEN_AT}.` : "GitHub asked to sign in for this link.");
   if (res.status === 404) return new LinkError(file ? `${what}: it isn't there any more. Check the link again.` : "GitHub has no public file or folder at this link.");
   if (res.status === 403 || res.status === 429) {
     const left = res.headers.get("x-ratelimit-remaining");
@@ -104,8 +116,10 @@ export function failure(res: Response, signed = false, file = ""): LinkError {
     if (left === "0" && reset) {
       const t = new Date(reset * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       return new LinkError(signed ? `GitHub's hourly limit for your token is used up. Try again after ${t}.`
-        : `GitHub's hourly limit for this browser is used up. Try again after ${t}, or add a GitHub token below: it lifts the limit.`);
+        : `GitHub's hourly limit for this browser is used up. Try again after ${t}, or add a GitHub token ${TOKEN_AT}: it lifts the limit.`);
     }
+    // A signed refusal that isn't about pace won't pass with time: the token's access is what to check.
+    if (signed && res.status === 403 && !res.headers.get("retry-after")) return new LinkError(`GitHub refused this request with your token. Check what the token can read, or remove it ${TOKEN_AT}.`);
     return new LinkError(file ? `${what}: GitHub is limiting downloads for now. Try again in a few minutes.` : "GitHub refused the request. Try again in a few minutes.");
   }
   if (res.status >= 500) return new LinkError(`${file ? `${what}: ` : ""}GitHub had a problem on its side. Try again in a few minutes.`);
@@ -116,19 +130,27 @@ const unreached = (e: unknown, file = "") => new LinkError(`${file ? `GitHub cou
   e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError") ? "GitHub took too long to answer. Try again." : "This browser couldn't reach GitHub. Check the connection and try again."}`);
 const timeout = () => (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(TIMEOUT_MS) : undefined);
 
-/** An API call: the token, when there is one, only here and only to the API's own address (D385). */
+/**
+ * An API call: the token, when there is one, only here and only to the API's own address (D385). A signed call never
+ * follows a redirect, so the header can't travel to another address. A moved or renamed repository answers with one, so
+ * the call is then made once more without the token, which may follow it.
+ */
 async function get(url: string, etag?: string | null): Promise<{ res: Response; signed: boolean }> {
   const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
   if (etag) headers["If-None-Match"] = etag;
   const token = new URL(url).origin === API ? getToken() : null;
-  if (token) headers.Authorization = `Bearer ${token}`;
-  try {
-    // A signed call never follows a redirect, so the header can't travel to another address.
-    const res = await fetch(url, { headers, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: token ? "manual" : "follow", signal: timeout() });
-    return { res, signed: !!token };
-  } catch (e) {
-    throw unreached(e);
-  }
+  const send = async (auth: string | null): Promise<Response> => {
+    try {
+      return await fetch(url, { headers: auth ? { ...headers, Authorization: `Bearer ${auth}` } : headers, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: auth ? "manual" : "follow", signal: timeout() });
+    } catch (e) {
+      throw unreached(e);
+    }
+  };
+  const res = await send(token);
+  if (!token || res.type !== "opaqueredirect") return { res, signed: !!token };
+  const again = await send(null);
+  // The unsigned call met GitHub's limit: that the link moved is still the thing to say.
+  return again.status === 403 || again.status === 429 ? { res, signed: true } : { res: again, signed: false };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

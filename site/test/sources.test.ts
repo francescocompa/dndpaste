@@ -349,7 +349,7 @@ test("D385, D387: a token goes only to the API, never to the raw host, never thr
     await fetchLink(l, null);
     assert.ok(seen.every((x) => x.auth === null), "no token: no header");
     mode = "limit";
-    await assert.rejects(fetchLink(l, null), /hourly limit for this browser is used up\. Try again after .*add a GitHub token below: it lifts the limit\./);
+    await assert.rejects(fetchLink(l, null), /hourly limit for this browser is used up\. Try again after .*add a GitHub token under Add a source › GitHub link: it lifts the limit\./);
     mode = "ok";
     assert.equal(setToken("github_pat_11ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), true);
     seen.length = 0;
@@ -376,6 +376,76 @@ test("D385, D387: a token goes only to the API, never to the raw host, never thr
     (globalThis as { setTimeout: unknown }).setTimeout = realTimeout;
     g.localStorage = hadLs;
   }
+});
+
+test("D385: a link part that decodes to a path step is refused, so a signed call stays inside the repository", () => {
+  for (const bad of [
+    "https://github.com/o/r/blob/main/a%2F..%2F..%2Fuser", "https://github.com/o/r/tree/main/a%2Fb", "https://github.com/o/r/blob/..%2F..%2Fuser/x",
+    "https://github.com/o/...git/tree/main/x", "https://github.com/o/.git", "https://github.com/o/r/blob/main/%E0%A4%A",
+    "https://raw.githubusercontent.com/o/r/main/a%2F..%2F..%2Fuser",
+  ]) assert.equal(parseLink(bad), null, bad);
+  assert.equal(parseLink("https://github.com/o/r/blob/main/my%20names.json")?.path, "my names.json", "an ordinary escape still reads");
+});
+
+test("D385: a moved repository is read again without the token; tree calls are signed and follow nothing; no message holds the token", async () => {
+  const TOKEN = "github_pat_11ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const g = globalThis as unknown as { localStorage?: Storage };
+  const hadLs = g.localStorage;
+  g.localStorage = { getItem: () => TOKEN, setItem: () => {}, removeItem: () => {} } as unknown as Storage;
+  const seen: { url: string; auth: string | null; redirect?: string }[] = [];
+  let mode: "moved" | "moved-limit" | "folder" | "403" | "pace" | "down" = "moved";
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (u: string, init?: RequestInit) => {
+    const auth = (init?.headers as Record<string, string> | undefined)?.Authorization ?? null;
+    seen.push({ url: u, auth, redirect: init?.redirect });
+    if (u.startsWith("https://raw.")) return new Response(`{"spell":[{"name":"Ember Ward","source":"MYHB"}]}`);
+    // What a browser gives for a redirect it was told not to follow.
+    if (mode.startsWith("moved") && auth) return { type: "opaqueredirect", status: 0, ok: false, headers: new Headers() } as Response;
+    if (mode === "moved-limit") return new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795181373" } });
+    if (mode === "403") return new Response("{}", { status: 403 });
+    if (mode === "pace") return new Response("{}", { status: 403, headers: { "retry-after": "60" } });
+    if (mode === "down") throw new TypeError(`bad header Bearer ${TOKEN}`);
+    if (u.includes("/git/trees/")) return new Response(JSON.stringify({ tree: [{ type: "blob", path: "class/a.json", sha: "c1", size: 5 }] }));
+    if (mode === "folder") return new Response(JSON.stringify([{ type: "dir", name: "class", path: "class", sha: "t1" }]));
+    return new Response(JSON.stringify({ type: "file", path: "names.json", sha: "x1", size: 10 }));
+  }) as typeof fetch;
+  const said: string[] = [];
+  const message = async (url: string) => { try { await fetchLink(parseLink(url)!, null); return ""; } catch (e) { said.push((e as Error).message); return (e as Error).message; } };
+  const FILE = "https://github.com/o/r/blob/main/names.json";
+  try {
+    assert.equal(await message(FILE), "", "the moved repository is read");
+    const api = seen.filter((x) => x.url.startsWith("https://api.github.com/"));
+    assert.deepEqual(api.map((x) => [x.auth !== null, x.redirect]), [[true, "manual"], [false, "follow"]]);
+    mode = "moved-limit";
+    assert.match(await message(FILE), /may have moved\. Paste its current link\./);
+    mode = "folder";
+    seen.length = 0;
+    assert.equal(await message("https://github.com/o/r"), "");
+    const trees = seen.filter((x) => x.url.includes("/git/trees/"));
+    assert.ok(trees.length === 1 && trees.every((x) => x.auth === `Bearer ${TOKEN}` && x.redirect === "manual"));
+    mode = "403";
+    assert.match(await message(FILE), /refused this request with your token\..*under Add a source › GitHub link\.$/);
+    mode = "pace";
+    assert.match(await message(FILE), /Try again in a few minutes\./);
+    mode = "down";
+    assert.match(await message(FILE), /couldn't reach GitHub/);
+    for (const status of [401, 403, 404, 418, 429, 502]) for (const limit of [false, true]) {
+      const res = new Response("{}", { status, headers: limit ? { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795181373" } : {} });
+      for (const signed of [false, true]) said.push(failure(res, signed).message, failure(res, signed, "a.json").message);
+    }
+    assert.ok(said.every((m) => !m.includes(TOKEN) && !/github_pat_|Bearer/.test(m)), "no message holds the token");
+    assert.ok(said.every((m) => !/\bbelow\b/.test(m)), "no message points at a place that moves");
+  } finally {
+    globalThis.fetch = real;
+    g.localStorage = hadLs;
+  }
+});
+
+test("D385: the token's field is outside the link's form, so no browser takes it for a sign-in", async () => {
+  const html = await (await call(makeEnv(), "GET", "/sources")).text();
+  const form = /<div class="way-link" hidden><form>([\s\S]*?)<\/form>/.exec(html);
+  assert.ok(form && !form[1].includes("gh-token"), "not in the form");
+  assert.match(html, /id="gh-token" type="password" autocomplete="one-time-code"/);
 });
 
 test("D247, D248: /sources is served with a CSP whose connect-src is the site and GitHub only", async () => {

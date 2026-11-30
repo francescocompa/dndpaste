@@ -590,7 +590,7 @@ uiReview.config({
         : real(u, init)
       try {
         const f = document.querySelector('#src-link'); f.value = 'https://github.com/someone/homebrew'
-        document.querySelector('.srcp form.way-link').requestSubmit()
+        document.querySelector('.srcp .way-link form').requestSubmit()
         await x.waitFor('.srcp .addout .ferr', 4000)
       } finally { window.fetch = real }
     },
