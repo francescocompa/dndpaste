@@ -2,6 +2,14 @@
 
 Newest first. Versions follow `package.json`; the spec has its own number inside `SPEC.md`.
 
+## Unreleased
+- Library and data (D388): the SRD subset names nothing from outside it. `srdSubset` keeps only flagged entries of the
+  SRD and Basic Rules books, drops other books' optional class features and the classes and subclasses a spell lists
+  that aren't in the subset, and cites only listed published book codes (`scripts/book-codes.json`). Removed from
+  `data/srd/slots.json`, where earlier releases had them: the Artificer from spell lists, 96 subclass names and the
+  Tasha's optional class features. The checker no longer judges a spell list for a class its table lacks. Regenerated
+  from current data: 12 SRD 2014 subclasses on 2024 classes, the 2024 Gnome's spells, `Variant Criminal (Spy)`'s picks.
+
 ## 0.13.0 — 2026-11-30
 - Library: `extractSlots` resolves copies (`_copy`, with the list and text edits of `_mod`) for classes, subclasses,
   species, backgrounds, feats and optional features (D375). A copy takes its base's fields, its own over them, never

@@ -166,4 +166,5 @@ export const BACKGROUND_PRESETS: readonly BackgroundPreset[] = [
   { name: "Sage", source: "XPHB", abilities: ["CON","INT","WIS"], lines: [] },
   { name: "Soldier", source: "PHB", abilities: [], lines: [["Tools",1]] },
   { name: "Soldier", source: "XPHB", abilities: ["STR","DEX","CON"], lines: [["Tools",1]] },
+  { name: "Variant Criminal (Spy)", source: "PHB", abilities: [], lines: [["Tools",1]] },
 ];

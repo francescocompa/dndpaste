@@ -13,7 +13,9 @@ test("D351: the presets carry each SRD background's increase abilities and what 
   const sage = BACKGROUND_PRESETS.find((b) => b.name === "Sage" && b.source === "XPHB");
   assert.deepEqual(sage, { name: "Sage", source: "XPHB", abilities: ["CON", "INT", "WIS"], lines: [] });
   assert.deepEqual(BACKGROUND_PRESETS.find((b) => b.name === "Sage" && b.source === "PHB")?.lines, [["Languages", 2]]);
-  assert.ok(!BACKGROUND_PRESETS.some((b) => b.name === "Variant Criminal (Spy)"), "no row without parts");
+  assert.deepEqual(BACKGROUND_PRESETS.find((b) => b.name === "Variant Criminal (Spy)")?.lines,
+    BACKGROUND_PRESETS.find((b) => b.name === "Criminal" && b.source === "PHB")?.lines, "a copy asks what its base asks (D375)");
+  assert.ok(BACKGROUND_PRESETS.every((b) => b.abilities.length || b.lines.length), "no row without parts");
 });
 
 test("D351: backgroundSpec: Custom holds everything; an official one only what it asks; unknown is none", () => {

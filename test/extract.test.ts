@@ -46,10 +46,47 @@ test("D246: extractSlots keeps names, counts and option lists, never text", () =
 });
 
 test("D246: entries without a name and a source are skipped; the SRD subset keeps flagged ones", () => {
-  const t = extractSlots(mergeData([{ spell: [{ name: "No Book" }, { source: "MYHB" }, { name: "Kept", source: "MYHB", srd: true }] }]), { generated: "2026-11-20" });
-  assert.deepEqual(Object.keys(t.spells), ["Kept|MYHB"]);
+  const t = extractSlots(mergeData([{ spell: [{ name: "No Book" }, { source: "MYHB" }, { name: "Kept", source: "MYHB", srd: true }, { name: "Open", source: "PHB", srd: true }] }]), { generated: "2026-11-20" });
+  assert.deepEqual(Object.keys(t.spells), ["Kept|MYHB", "Open|PHB"]);
   assert.equal(t.spells["Kept|MYHB"].edition, null, "an unknown book has no edition");
-  assert.deepEqual(Object.keys(srdSubset(t).spells), ["Kept|MYHB"]);
+  assert.deepEqual(Object.keys(srdSubset(t).spells), ["Open|PHB"], "a flag on another book's entry doesn't count (D388)");
+});
+
+test("D388: the SRD subset names nothing from outside it", () => {
+  const sub = (name: string, source: string, classSource: string, more: object = {}) => ({ name, shortName: name, className: "Mender", classSource, source, ...more });
+  const data = mergeData([
+    { book: [{ source: "XPHB", published: "2024-09-17", group: "core" }, { source: "TCE", published: "2020-11-17", group: "supplement" }, { source: "HB", published: "2026-01-01", group: "setting" }] },
+    {
+      class: [{ name: "Mender", source: "XPHB", srd52: true }, { name: "Tinker", source: "TCE" }, { name: "Mage", source: "HB" }, { name: "Mender", source: "HB" }],
+      classFeature: [["Open Variant", "XPHB", { srd52: true }], ["Book Variant", "TCE", {}], ["Home Variant", "HB", {}]]
+        .map(([name, source, flag]) => ({ name, source, className: "Mender", classSource: "XPHB", level: 2, isClassFeatureVariant: true, ...(flag as object) })),
+      subclass: [sub("Open Path", "XPHB", "XPHB", { srd52: true }), sub("Home Path", "HB", "XPHB"),
+        // A copy that keeps the flag of its SRD base, printed in another book.
+        { ...sub("Borrowed Path", "HB", "XPHB"), _copy: { ...sub("Open Path", "XPHB", "XPHB"), _preserve: { srd52: true } } }],
+      spell: [{ name: "Mend", source: "XPHB", srd52: true, level: 1 }, { name: "Patch", source: "XPHB", srd52: true, level: 1 }],
+    },
+    { xphb: {
+      mend: { class: { XPHB: { Mender: true }, TCE: { Tinker: true }, HB: { Mage: true } },
+        subclass: { XPHB: { Mender: { XPHB: { "Open Path": { name: "Open Path" } }, HB: { "Home Path": { name: "Home Path" } } } }, HB: { Mage: { HB: { Spark: { name: "Spark" } } } } } },
+      // Only another book's class of the same name, and its subclass of the same name, list this one.
+      patch: { class: { HB: { Mender: true } }, subclass: { HB: { Mender: { HB: { "Open Path": { name: "Open Path" } } } } } },
+    } },
+  ]);
+  const full = extractSlots(data, { generated: "2026-11-30" });
+  assert.deepEqual(full.spells["Mend|XPHB"].classes, ["Mender", "Tinker", "Mage"], "the full table keeps every list");
+  const t = srdSubset(full, { books: ["XPHB", "TCE"] });
+  assert.deepEqual(Object.keys(t.classes), ["Mender|XPHB"]);
+  assert.deepEqual(Object.keys(t.classes["Mender|XPHB"].optionalClassFeatures), ["Open Variant"]);
+  assert.deepEqual(Object.keys(t.subclasses), ["Open Path|Mender|XPHB|XPHB"]);
+  assert.deepEqual(t.spells["Mend|XPHB"].classes, ["Mender"]);
+  assert.deepEqual(t.spells["Mend|XPHB"].subclasses, ["Open Path|Mender"]);
+  assert.deepEqual(t.spells["Patch|XPHB"].classes, []);
+  assert.equal("subclasses" in t.spells["Patch|XPHB"], false);
+  assert.deepEqual(t.meta.sources, ["TCE", "XPHB"], "a listed published book is still cited (D205)");
+  assert.deepEqual(Object.keys(t.meta.sourceDates), ["TCE", "XPHB"]);
+  assert.deepEqual(t.meta.settingSources, []);
+  assert.ok(!/Home|Mage|Tinker|Spark|Borrowed|"HB"|\|HB/.test(JSON.stringify(t)), "no outside name or code anywhere");
+  assert.equal(full.spells["Mend|XPHB"].classes.length, 3, "the full table is left as it was");
 });
 
 test("D365: a starting-equipment letter keeps what it holds, names and numbers only", () => {

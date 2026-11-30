@@ -179,9 +179,8 @@ ids D380–D389). Both touch `site/src/yours.ts`: site-b merges second and keeps
 
 - ⚑ Follow-up (site-a2, 2026-11-30): a typed prefix on a level header (`L2 Sha` + Tab) skips the level-up for every class.
 - ⚑ Follow-up (site-a2, 2026-11-30): the Demon Hunter's `includeSubclassesFrom` (Ranger subclasses) isn't offered.
-- ⚑ Content boundary (overseer, 2026-11-30): `scripts/extract-slots.mjs` on the v2.41.2 mirror writes homebrew `WoW`
-  names into the SRD subset (Barbarian and Ranger `optionalClassFeatures`, spells' class lists), and D375 changes other
-  entries (12 subclasses, Gnome, one background). Reverted, nothing published. Fix the filter before the next regeneration.
+- ~~⚑ Content boundary (overseer, 2026-11-30): `scripts/extract-slots.mjs` on the v2.41.2 mirror writes homebrew `WoW`
+  names into the SRD subset.~~ Fixed 2026-11-30 (D388): the subset names only its own entries; regenerated.
 
 ### Later
 - My-spellbook export (was M3, L5.5 / A-03): copy `dist/dndpaste.umd.cjs`, `levelGains`/`timelinePicks` → AST → `emit`. Moved here by D74: My Spellbook went independent (cf-D1986), so it is that repo's call (ms-D176).

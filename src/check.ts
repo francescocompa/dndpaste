@@ -1028,6 +1028,7 @@ export function check(input: Paste, slots: Slots, supplement: Supplement = {}): 
   function checkSpellList(sd: { name: string; classes?: string[]; subclasses?: string[] }, name: string, cls: string, sc: SubclassSlots | null, where: string, key: string) {
     const className = classData.get(cls)?.name ?? cls;
     if (!sd.classes?.length) return; // older or partial tables carry no list: never guess
+    if (!classData.get(cls)) return; // nor for a class the table lacks: the subset's lists name its own classes only (D388)
     if ((sd.classes ?? []).some((c) => lc(c) === lc(className))) return;
     if (sc && (sd.subclasses ?? []).some((s) => { const [sub, of] = s.split("|"); return lc(of ?? "") === lc(className) && (lc(sub) === lc(sc.name) || lc(sub) === lc(sc.shortName)); })) return;
     if (spellGrantedByFeat(name)) return;
