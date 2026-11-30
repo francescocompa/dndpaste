@@ -73,11 +73,51 @@ export interface LinkState {
  * The switches (D253, D267): books for all sources at once, the SRD names, and kinds inside one book or one source.
  * `offPairs` holds `BOOK|kind` (that kind in that book), `@id|kind` (that kind in that source) and `@srd|kind`.
  */
-export interface Switches { builtin: boolean; offBooks: string[]; offPairs: string[] }
+export interface Switches {
+  builtin: boolean;
+  /** Before D380: books off for every source, and `BOOK|kind` / `@id|kind` pairs. Still read; written empty. */
+  offBooks: string[];
+  offPairs: string[];
+  /** D380: what is off, one key per source, book and kind, `*` for any (`offKey`). */
+  off?: string[];
+}
 export const NO_SWITCHES: Switches = { builtin: true, offBooks: [], offPairs: [] };
 /** The `offPairs` key of a source (its id, or `srd` for the SRD names) and a kind. */
 export const srcPair = (id: string, kind: Kind): string => `@${id}|${kind}`;
 export const bookPair = (code: string, kind: Kind): string => `${code}|${kind}`;
+
+/**
+ * D380: an off key, `source|BOOK|kind` with `*` for any: `s1|XPHB|spells` is the XPHB spells of one source,
+ * `*|XDMG|*` the book XDMG in every source, `srd|*|feats` the SRD feats. A source is its id, or `srd`.
+ */
+export const offKey = (s: string | null, b: string | null, k: string | null): string => `${s ?? "*"}|${b ?? "*"}|${k ?? "*"}`;
+/** Every off key, the keys written before D380 read as keys. */
+export function offKeys(sw: Switches): string[] {
+  const out = new Set(sw.off ?? []);
+  for (const b of sw.offBooks ?? []) out.add(offKey(null, b, null));
+  for (const p of sw.offPairs ?? []) {
+    const bar = p.lastIndexOf("|");
+    const [who, kind] = [p.slice(0, bar), p.slice(bar + 1)];
+    out.add(who.startsWith("@") ? offKey(who.slice(1), null, kind) : offKey(null, who, kind));
+  }
+  return [...out].sort();
+}
+/** The switches with the old fields folded into `off` (what is written from D380 on). */
+export const normal = (sw: Switches): Switches => ({ ...sw, offBooks: [], offPairs: [], off: offKeys(sw) });
+/**
+ * Whether a source's names of one book and kind are hidden by an off key (the source's own switch is apart). A null
+ * book or kind matches only a key that leaves it open (`*`): `isOff("srd", null, "feats")` is "every SRD feat is off".
+ */
+export function offTest(sw: Switches): (s: string, b: string | null, k: string | null) => boolean {
+  const keys = new Set(offKeys(sw));
+  if (!keys.size) return () => false;
+  return (s, b, k) => {
+    for (const ss of [s, null]) for (const bb of b === null ? [null] : [b, null]) for (const kk of k === null ? [null] : [k, null]) {
+      if (keys.has(offKey(ss, bb, kk))) return true;
+    }
+    return false;
+  };
+}
 
 // ---- reading (D244) ----
 
@@ -272,8 +312,7 @@ export function bookKinds(tables: readonly SlotTable[]): Map<string, Map<Kind, n
 
 /** The names of the sources that are on, with their off books and kinds left out: what feeds the editor. */
 export function visible(sources: readonly SourceRec[], sw: Switches): SlotTable {
-  const off = new Set(sw.offBooks);
-  const pairs = new Set(sw.offPairs);
+  const isOff = offTest(sw);
   const out: SlotTable = { families: { ...FAMILIES }, featCategories: {} };
   for (const t of TABLES) out[t] = {};
   for (const s of sources) {
@@ -282,10 +321,9 @@ export function visible(sources: readonly SourceRec[], sw: Switches): SlotTable 
     Object.assign(out.featCategories, s.table.featCategories ?? {});
     for (const t of TABLES) {
       const kind = TABLE_KIND[t];
-      if (pairs.has(srcPair(s.id, kind))) continue;
       // D291: variants too; merge drops them from the species and folds them into their base's lineages.
       for (const [k, e] of Object.entries(s.table[t] ?? {}) as [string, J][]) {
-        if (!off.has(e.source) && !pairs.has(bookPair(e.source, kind))) out[t][k] = e;
+        if (!isOff(s.id, e.source, kind)) out[t][k] = e;
       }
     }
   }
@@ -348,11 +386,10 @@ export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Me
   const allSpecies = vis.species ?? {};
   vis.species = dropVariants(allSpecies, n.SPECIES.map((r) => r[0]));
   const hide = covered(vis);
-  const pairs = new Set(sw.offPairs);
-  const offBooks = new Set(sw.offBooks);
-  const srdOff = (kind: Kind) => !sw.builtin || pairs.has(srcPair("srd", kind));
+  const isOff = offTest(sw);
+  const srdOff = (kind: Kind) => !sw.builtin || isOff("srd", null, kind);
   const mask = (kind: Kind) => BUILTIN_BOOKS.reduce((a, [code, bit]) =>
-    (srdOff(kind) || offBooks.has(code) || pairs.has(bookPair(code, kind)) || hide.has(`${kind}|${code}`) ? a | bit : a), 0);
+    (srdOff(kind) || isOff("srd", code, kind) || hide.has(`${kind}|${code}`) ? a | bit : a), 0);
   const out: J = { ...n };
   for (const [arr, kind] of BOOK_ROWS) {
     const m = mask(kind);
@@ -394,8 +431,3 @@ export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Me
   };
 }
 
-/** A category's state from its books (D253): on, off, or partly on. */
-export function categoryState(books: readonly string[], sw: Switches): "on" | "off" | "mix" {
-  const off = books.filter((b) => sw.offBooks.includes(b)).length;
-  return off === 0 ? "on" : off === books.length ? "off" : "mix";
-}

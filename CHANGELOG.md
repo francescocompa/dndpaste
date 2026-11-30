@@ -10,6 +10,12 @@ Newest first. Versions follow `package.json`; the spec has its own number inside
   features are now read under the class each feature names, so a copy finds its base's features. In the full 5etools
   table, 152 subclasses, 26 backgrounds, 22 species and the 13 WoW homebrew classes gain their base's fields:
   regenerate `data/slots.json`. `resolveCopies(data)` is exported too.
+- Site (T10.4, D380, D381, D384): on /sources, Group by is three chips, Book, Source and Kind, each on or off, dragged
+  to set the nesting order; all off is a flat list. Every row's switch acts on what the row covers.
+- Site (T10.5, T10.6, D382, D383): books are tagged Homebrew automatically; a search field matches a book's name or
+  code, with tag chips and Turn all on / off for what it finds.
+- Site (T10.7, D385–D387): an optional GitHub token, kept in the browser and sent only to GitHub's API, lifts the
+  hourly limit; a folder is listed in one call; downloads are retried and failures say what happened.
 
 ## 0.12.0 — 2026-11-22
 - **SPEC 0.12 (draft): Masteries add up, like Spells** (D337, D342–D344). A level's `Masteries` line lists only the

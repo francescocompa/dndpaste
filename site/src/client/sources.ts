@@ -1,19 +1,23 @@
 /**
- * The /sources page in the browser (D247, D252–D256): add a names file (pick or drop) or a GitHub link, list the
- * sources grouped by book or by source (split by kind on demand), switch sources, books and kinds, check links again, remove. Bundled as
+ * The /sources page in the browser (D247, D252–D256, D380–D384): add a names file (pick or drop) or a GitHub link, list
+ * the sources grouped by the Group by chips (Book, Source, Kind, in the order dragged), find books, switch sources,
+ * books and kinds, tag books Homebrew, check links again, remove. Bundled as
  * /assets/sources.js. Every storage call degrades: with storage blocked the page says so and adds nothing (D245).
  */
 import { esc, icon } from "../render.ts";
 import { builtinBookKinds, counts } from "../yours.ts";
 import type { Names, SourceRec, Switches } from "../yours.ts";
 import { NO_SWITCHES } from "../yours.ts";
-import { categoryToggle, listHtml } from "../sourcesview.ts";
-import type { Lens, View } from "../sourcesview.ts";
+import { DEFAULT_GROUPS, flipKey, groupsKey, listHtml, readGroups, setResults, toggleNode, treeHtml } from "../sourcesview.ts";
+import type { Dim, Group, Tag, View } from "../sourcesview.ts";
 import { AddError, fromFile, fromFolder, fromLink, recheck } from "./sync.ts";
+import { getToken, isToken, setToken } from "./github.ts";
 import { deleteSource, getSwitches, listSources, putSource, putSwitches, storageWorks } from "./sourcestore.ts";
 
 /** The names module (D158), for the built-in counts and the feat category names. A variable: loaded at run time. */
 const NAMES_JS = "/assets/names.js";
+/** D380: the Group by chips, `book,-source,-kind`; before it, a lens and a Kinds switch (read once, to migrate). */
+const GROUP_KEY = "dndpaste.sources.group";
 const LENS_KEY = "dndpaste.sources.lens";
 const SPLIT_KEY = "dndpaste.sources.split";
 
@@ -40,32 +44,35 @@ function start(): void {
   if (!page || !list || !add) return;
   const out = add.querySelector<HTMLElement>(".addout") as HTMLElement;
   const fileWay = add.querySelector<HTMLElement>(".way-file") as HTMLElement;
-  const linkWay = add.querySelector<HTMLFormElement>(".way-link") as HTMLFormElement;
+  // The link form and, outside it, the token fold; the form's submit bubbles up to this.
+  const linkWay = add.querySelector<HTMLElement>(".way-link") as HTMLElement;
   const input = add.querySelector<HTMLInputElement>("input[type=file]") as HTMLInputElement;
   const linkIn = add.querySelector<HTMLInputElement>("#src-link") as HTMLInputElement;
   const drop = add.querySelector<HTMLElement>(".drop") as HTMLElement;
   const docs = page.querySelector<HTMLDetailsElement>("#names-format");
 
-  let lens: Lens = "book";
-  let split = false;
-  try {
-    if (localStorage.getItem(LENS_KEY) === "source") lens = "source";
-    split = localStorage.getItem(SPLIT_KEY) === "1";
-  } catch { /* storage blocked */ }
-  const v: { sources: SourceRec[]; sw: Switches; names: Names | null; open: Set<string>; busy: Set<string>; confirm: string | null; works: boolean } =
-    { sources: [], sw: { ...NO_SWITCHES }, names: null, open: new Set(), busy: new Set(), confirm: null, works: true };
+  let groups: Group[] = [...DEFAULT_GROUPS];
+  try { groups = readGroups(localStorage.getItem(GROUP_KEY), localStorage.getItem(LENS_KEY), localStorage.getItem(SPLIT_KEY)); } catch { /* storage blocked */ }
+  const saveGroups = (g: Group[]) => { groups = g; try { localStorage.setItem(GROUP_KEY, groupsKey(g)); } catch { /* storage blocked */ } };
+  const v: { sources: SourceRec[]; sw: Switches; names: Names | null; flips: Set<string>; busy: Set<string>; confirm: string | null; works: boolean; query: string; tags: Set<Tag> } =
+    { sources: [], sw: { ...NO_SWITCHES }, names: null, flips: new Set(), busy: new Set(), confirm: null, works: true, query: "", tags: new Set() };
   let builtin: View["builtin"] = null;
   let builtinNames = 0;
+  const viewNow = (): View => ({ sources: v.sources, sw: v.sw, groups, query: v.query, tags: v.tags, builtin, builtinNames, flips: v.flips, busy: v.busy, confirm: v.confirm, now: new Date() });
 
   const draw = () => {
-    const view: View = { sources: v.sources, sw: v.sw, lens, split, builtin, builtinNames, open: v.open, busy: v.busy, confirm: v.confirm, now: new Date() };
-    const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-lens],[data-split],[data-cat],[data-catsw],[data-book],[data-pair],[data-source],[data-builtin],[data-check],[data-remove],[data-remove-no],[data-remove-yes]");
+    const view = viewNow();
+    const act = document.activeElement as HTMLElement | null;
+    const focused = act?.closest<HTMLElement>("[data-dim],[data-tag],[data-all],[data-open],[data-sw],[data-source],[data-builtin],[data-check],[data-remove],[data-remove-no],[data-remove-yes]");
     const sel = focused ? [...focused.attributes].find((a) => a.name.startsWith("data-")) : null;
+    const find = act?.id === "src-find" ? act as HTMLInputElement : null;
+    const caret = find ? [find.selectionStart, find.selectionEnd] : null;
     // A redraw (a visit's link check ending) keeps an open "not read" popover open.
     const pops = [...list.querySelectorAll<HTMLDetailsElement>("details.upop[open]")].map((d) => d.dataset.pop ?? "");
     list.innerHTML = listHtml(view);
     for (const id of pops) { const d = list.querySelector<HTMLDetailsElement>(`details.upop[data-pop="${CSS.escape(id)}"]`); if (d) d.open = true; }
     if (sel) list.querySelector<HTMLElement>(`[${sel.name}="${CSS.escape(sel.value)}"]`)?.focus({ preventScroll: true });
+    if (caret) { const f = list.querySelector<HTMLInputElement>("#src-find"); f?.focus({ preventScroll: true }); f?.setSelectionRange(caret[0], caret[1]); }
     // The names format is open while there is nothing else to read (the empty frame), folded once sources exist.
     if (docs && !docs.dataset.touched) docs.open = !v.sources.length;
   };
@@ -144,8 +151,39 @@ function start(): void {
       const s = await fromLink(url, v.names?.FEAT_CATEGORIES, reading);
       await keep(s);
       linkIn.value = "";
-    } catch (err) { say(err instanceof AddError ? esc(err.message) : "GitHub didn't answer.", true); }
+    } catch (err) {
+      say(err instanceof AddError ? esc(err.message) : "This link could not be added. Try again.", true);
+      // D385: a message about the token, or the limit it lifts, opens the token's fold.
+      if (err instanceof AddError && /hourly limit for this browser|your token/.test(err.message) && tok) tok.open = true;
+    }
     if (btn) btn.disabled = false;
+  });
+
+  // ---- the GitHub token (D385): kept in this browser only, never shown again once saved ----
+  const tok = add.querySelector<HTMLDetailsElement>("details.tok");
+  const tokIn = add.querySelector<HTMLInputElement>("#gh-token");
+  const tokSt = add.querySelector<HTMLElement>(".tok-st");
+  const showTok = (msg = "", error = false) => {
+    if (!tokSt) return;
+    tokSt.innerHTML = msg ? `<p class="${error ? "ferr" : "said"}">${error ? icon("warning") : ""}<span>${msg}</span></p>`
+      : getToken() ? `<p class="said"><span class="ok">${icon("check")}</span><span>A token is saved in this browser.</span><button type="button" class="bt ghost sm tok-rm">${icon("trash")}Remove token</button></p>` : "";
+  };
+  showTok();
+  const saveTok = () => {
+    const t = tokIn?.value.trim() ?? "";
+    if (!t) { tokIn?.focus(); return; }
+    if (!isToken(t)) { showTok("That isn't a GitHub token. A token has only letters, digits and _.", true); return; }
+    if (!setToken(t)) { showTok("This browser could not keep the token.", true); return; }
+    if (tokIn) tokIn.value = "";
+    showTok();
+  };
+  add.querySelector(".tok-save")?.addEventListener("click", saveTok);
+  tokIn?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveTok(); } });
+  tokSt?.addEventListener("click", (e) => {
+    if (!(e.target as Element).closest(".tok-rm")) return;
+    setToken(null);
+    showTok();
+    tokIn?.focus();
   });
   add.querySelector(".addh .seg")?.addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>("[data-way]");
@@ -171,28 +209,24 @@ function start(): void {
     const t = (e.target as Element).closest<HTMLElement>("button");
     if (!t) return;
     const d = t.dataset;
-    const view = { sources: v.sources, sw: v.sw, lens, split, builtin, builtinNames, open: v.open, busy: v.busy, confirm: v.confirm, now: new Date() } as View;
-    if (d.lens) {
-      lens = d.lens as Lens;
-      try { localStorage.setItem(LENS_KEY, lens); } catch { /* storage blocked */ }
+    const view = viewNow();
+    if (d.dim) {
+      // A drag ends in a click: the drag already moved the chip, so it doesn't turn it on or off too.
+      if (dragged) { dragged = false; return; }
+      saveGroups(groups.map((g) => (g.dim === d.dim ? { ...g, on: !g.on } : g)));
       v.confirm = null;
       draw();
-    } else if (d.cat) {
-      if (v.open.has(d.cat)) v.open.delete(d.cat); else v.open.add(d.cat);
+    } else if (d.tag) {
+      const t = d.tag as Tag;
+      if (v.tags.has(t)) v.tags.delete(t); else v.tags.add(t);
       draw();
-    } else if (d.catsw) await saveSwitches(categoryToggle(view, d.catsw));
-    else if (d.book) {
-      const off = new Set(v.sw.offBooks);
-      if (off.has(d.book)) off.delete(d.book); else off.add(d.book);
-      await saveSwitches({ ...v.sw, offBooks: [...off].sort() });
-    } else if (d.split) {
-      split = !split;
-      try { localStorage.setItem(SPLIT_KEY, split ? "1" : "0"); } catch { /* storage blocked */ }
+    } else if (d.all) await saveSwitches(setResults(view, d.all === "on"));
+    else if (d.open) {
+      const k = flipKey(view, d.open);
+      if (v.flips.has(k)) v.flips.delete(k); else v.flips.add(k);
       draw();
-    } else if (d.pair) {
-      const p = d.pair;
-      await saveSwitches({ ...v.sw, offPairs: v.sw.offPairs.includes(p) ? v.sw.offPairs.filter((x) => x !== p) : [...v.sw.offPairs, p].sort() });
-    } else if (d.builtin) await saveSwitches({ ...v.sw, builtin: !v.sw.builtin });
+    } else if (d.sw) await saveSwitches(toggleNode(view, d.sw));
+    else if (d.builtin) await saveSwitches({ ...v.sw, builtin: !v.sw.builtin });
     else if (d.source) {
       const s = v.sources.find((x) => x.id === d.source);
       if (!s) return;
@@ -212,6 +246,71 @@ function start(): void {
       await reload();
       if (s) say(`Removed ${esc(s.name)}.`);
     }
+  });
+
+  // ---- the search (D383): only the rows redraw while the visitor types, so the field keeps its caret ----
+  list.addEventListener("input", (e) => {
+    const f = e.target as HTMLInputElement;
+    if (f.id !== "src-find" || (e as InputEvent).isComposing) return;
+    v.query = f.value;
+    const tr = list.querySelector<HTMLElement>(".ltr");
+    if (tr) tr.innerHTML = treeHtml(viewNow());
+  });
+
+  // ---- Group by: drag a chip, or Shift and an arrow key, to set the nesting order (D380) ----
+  let dragged = false;
+  const order = (): Dim[] => [...list.querySelectorAll<HTMLElement>(".gcs [data-dim]")].map((b) => b.dataset.dim as Dim);
+  const commit = (dims: Dim[], focus: Dim | null) => {
+    saveGroups(dims.map((dim) => groups.find((g) => g.dim === dim) as Group));
+    draw();
+    if (focus) list.querySelector<HTMLElement>(`[data-dim="${focus}"]`)?.focus({ preventScroll: true });
+  };
+  list.addEventListener("keydown", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-dim]");
+    if (!b || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    const dims = order();
+    const i = dims.indexOf(b.dataset.dim as Dim);
+    if (!e.shiftKey) { list.querySelector<HTMLElement>(`[data-dim="${dims[i + (e.key === "ArrowLeft" ? -1 : 1)]}"]`)?.focus(); e.preventDefault(); return; }
+    const j = i + (e.key === "ArrowLeft" ? -1 : 1);
+    if (j < 0 || j >= dims.length) return;
+    e.preventDefault();
+    [dims[i], dims[j]] = [dims[j], dims[i]];
+    commit(dims, b.dataset.dim as Dim);
+  });
+  list.addEventListener("pointerdown", (e) => {
+    const chip = (e.target as Element).closest<HTMLElement>(".gcs [data-dim]");
+    if (!chip || e.button !== 0) return;
+    const bar = chip.parentElement as HTMLElement;
+    const x0 = e.clientX;
+    let moving = false;
+    const move = (m: PointerEvent) => {
+      if (!moving && Math.abs(m.clientX - x0) < 6) return;
+      if (!moving) { moving = true; chip.setPointerCapture(m.pointerId); chip.classList.add("drag"); }
+      // The chip swaps with a neighbour once the pointer is past that neighbour's middle; the separators follow.
+      const chips = [...bar.querySelectorAll<HTMLElement>("[data-dim]")];
+      const i = chips.indexOf(chip);
+      const mid = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      const next = chips[i + 1], prev = chips[i - 1];
+      if (next && m.clientX > mid(next)) bar.insertBefore(chip, next.nextSibling);
+      else if (prev && m.clientX < mid(prev)) bar.insertBefore(chip, prev);
+      else return;
+      const sep = bar.querySelector(".gsep");
+      for (const x of bar.querySelectorAll(".gsep")) x.remove();
+      if (sep) for (const c of [...bar.querySelectorAll("[data-dim]")].slice(1)) bar.insertBefore(sep.cloneNode(true), c);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (!moving) return;
+      dragged = true;
+      commit(order(), chip.dataset.dim as Dim);
+      // The click that follows a drag lands where the chip went; drop the flag if none comes.
+      setTimeout(() => { dragged = false; }, 0);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   });
 
   // ---- first draw, then the visit's checks (D248) ----
