@@ -2,7 +2,7 @@
 
 Newest first. Versions follow `package.json`; the spec has its own number inside `SPEC.md`.
 
-## Unreleased
+## 0.13.0 — 2026-11-30
 - Library: `extractSlots` resolves copies (`_copy`, with the list and text edits of `_mod`) for classes, subclasses,
   species, backgrounds, feats and optional features (D375). A copy takes its base's fields, its own over them, never
   the base's SRD flag. Every copy names its base (`copyOf`). A copy whose base isn't in the same data keeps its own
@@ -10,6 +10,11 @@ Newest first. Versions follow `package.json`; the spec has its own number inside
   features are now read under the class each feature names, so a copy finds its base's features. In the full 5etools
   table, 152 subclasses, 26 backgrounds, 22 species and the 13 WoW homebrew classes gain their base's fields:
   regenerate `data/slots.json`. `resolveCopies(data)` is exported too.
+- Site (T10.1, D372): after a scores list, `Gear` and other keys open their own list again, not Ability scores.
+- Site (T10.2, D373): /sources has a chevron back to the page you came from, and the build comes back loaded, with no
+  Restore offer.
+- Site (T10.3, D374, D376, D377): classes from your own sources are choices in Start a build, written `Name|SOURCE`;
+  the level-up writes a class with its own book and offers that book's keys. Two classes with one name show their books.
 - Site (T10.4, D380, D381, D384): on /sources, Group by is three chips, Book, Source and Kind, each on or off, dragged
   to set the nesting order; all off is a flat list. Every row's switch acts on what the row covers.
 - Site (T10.5, T10.6, D382, D383): books are tagged Homebrew automatically; a search field matches a book's name or
