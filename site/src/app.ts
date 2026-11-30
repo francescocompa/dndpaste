@@ -37,6 +37,8 @@ export interface Env {
   TURNSTILE_SECRET?: string;
   /** Dev only (`.dev.vars`): the /ui-review kit origin; see devreview.ts. */
   UI_REVIEW?: string;
+  /** Dev only: the kit server's project name for this checkout (devreview.ts). */
+  UI_REVIEW_PROJECT?: string;
 }
 
 /** Injection points for tests. */

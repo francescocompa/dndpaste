@@ -26,6 +26,8 @@ export interface ClassPreset {
   counts: readonly Readonly<Record<string, number>>[];
   /** features[k]: the features with a pick at class level k, by name (D313); the `Feature` line names them. */
   features?: Readonly<Record<number, readonly string[]>>;
+  /** A class of yours that copies another (D375): the base's `Name|SOURCE`. */
+  copyOf?: string;
 }
 
 export const PRESETS: readonly ClassPreset[] = [

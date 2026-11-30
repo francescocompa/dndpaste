@@ -32,6 +32,7 @@ import { BEFORE_RELOAD, RELOAD_FLAG } from "./update.ts";
 import { GUIDE_LINK } from "../example.ts";
 import { lensOffer, levelUp, matchLevels, nextLevel } from "../levelup.ts";
 import { mountStarter } from "./starter.ts";
+import type { Starter } from "./starter.ts";
 import { authorStore, openingAuthor } from "./author.ts";
 import { keyDoc, MARKED_FEAT } from "../keydocs.ts";
 import { ghostWord } from "./complete.ts";
@@ -817,6 +818,7 @@ function init(): void {
       yourPresets = [m?.presets ?? [], m?.species ?? []];
       useYourPresets(...yourPresets);
       acMod?.useYourPresets(...yourPresets);
+      starter?.setOwn(m?.classes ?? []);
       refresh();
     })).catch(() => { /* the built-in names stay */ });
   };
@@ -1009,7 +1011,9 @@ function init(): void {
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tipFor) hideTip(); });
   window.addEventListener("scroll", hideTip, { passive: true });
-  if (offers) mountStarter(offer, (text, method) => {
+  // D374: Start a build lists your own classes, so with a source added the names (then yours) load now, not on the
+  // editor's first focus.
+  const starter: Starter | null = !offers ? null : mountStarter(offer, (text, method) => {
     // D322: the method chosen in the builder steers the Scores line's lists; it writes nothing (D323).
     scoreMethod = method;
     replaceAll(text);
@@ -1021,6 +1025,7 @@ function init(): void {
     complete(true);
     ed.scrollIntoView({ block: "nearest" });
   });
+  if (starter && readSummary().n) loadNames();
   // D229 (review): Tidy makes its changes at once (one Undo takes them back); the badge lists them first if you ask.
   const tidyPop = el("div", "pop tidypop");
   tidyPop.hidden = true;
@@ -1173,6 +1178,12 @@ function init(): void {
     if (editId && fromLink && keys.get(editId) !== fromLink) {
       window.history.replaceState(null, "", `${here}#k=${fromLink}`);
     }
+  });
+  // D373: leaving for /sources fires BEFORE_RELOAD too (site.ts). A page the browser keeps whole and shows again on
+  // Back never reads the flag, so it goes here, or a later visit to this page would skip its Restore offer.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    try { if (session()?.getItem(RELOAD_FLAG) === here) session()?.removeItem(RELOAD_FLAG); } catch { /* storage blocked */ }
   });
   changed = queueDraft;
   for (const f of [title, author]) f.addEventListener("input", queueDraft);

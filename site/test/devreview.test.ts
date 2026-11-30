@@ -37,3 +37,11 @@ test("ui-review faults: ignored without UI_REVIEW, applied with it", async () =>
   await assert.rejects(on.env.PASTES.put("k", "v"));
   assert.equal(on.request.headers.get("Sec-Fetch-Site"), "cross-site");
 });
+
+test("ui-review: UI_REVIEW_PROJECT names this checkout to the kit server; anything odd falls back to dndpaste", async () => {
+  const body = await (await withUiReview(page(), "http://127.0.0.1:4340", "dndpaste-a2")).text();
+  assert.match(body, /ui-review\.js\?p=dndpaste-a2"/);
+  for (const v of [undefined, "", "a b", "x\"><script>", "x".repeat(41)]) {
+    assert.match(await (await withUiReview(page(), "http://127.0.0.1:4340", v)).text(), /ui-review\.js\?p=dndpaste"/, String(v));
+  }
+});

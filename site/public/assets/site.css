@@ -656,6 +656,12 @@ details.lvb[open] .mk .i-chevron-right, details.lvb[open] .mk .cnt, details.lvb:
 /* ---- /sources (D252–D257): one column, like /guide; built from the jam's build frames (.claude/mockups/sources) ---- */
 .srcp { max-width: 760px; }
 .srcp .intro { padding-bottom: 2px; }
+/* T10.2 (D373): the way back to the page that opened /sources, a chevron on the title's left (review r1). */
+.srcp h1.hasback { display: flex; align-items: center; gap: 2px; margin-left: -13px; }
+.srcp .srcback { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border-radius: 6px; color: var(--mute); text-decoration: none; }
+.srcp .srcback svg.i { width: 22px; height: 22px; }
+.srcp .srcback:hover { color: var(--fg); background: var(--chip); }
+.srcp .srcback:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 .srcp .store { display: flex; gap: 8px; align-items: flex-start; font: 13px/1.45 var(--sans); color: var(--mute); margin: 0 0 18px; }
 .srcp .store svg.i { margin-top: 2px; }
 .srcp .hint { font: 12.5px/1.45 var(--sans); color: var(--mute); margin: 0; }

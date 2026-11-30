@@ -12,6 +12,6 @@ export { DailyCap } from "./daily.ts";
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const dev = withFaults(request, env);
-    return withUiReview(fakeNewBuild(dev.request, env, BUILD) ?? await handle(dev.request, dev.env), env.UI_REVIEW);
+    return withUiReview(fakeNewBuild(dev.request, env, BUILD) ?? await handle(dev.request, dev.env), env.UI_REVIEW, env.UI_REVIEW_PROJECT);
   },
 };

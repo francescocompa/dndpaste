@@ -92,6 +92,162 @@ export function mergeData(files: readonly unknown[]): DataSet {
   return out;
 }
 
+// ── copies (D375) ─────────────────────────────────────────────────────────────
+// An entry may be a copy of another (`_copy: { name, source, …, _mod }`): the base's fields, the copy's own over them,
+// then `_mod`'s edits. The base is looked up in the same kind of the same data set. A base the data doesn't have leaves
+// the copy as written, marked `copyOpen`, so `fillCopies` can complete it from another table. Every copy keeps `copyOf`, its base's table key.
+/** The kinds whose copies are resolved: the ones the slot table is made of. */
+const COPY_KINDS = ["class", "subclass", "race", "subrace", "background", "feat", "optionalfeature"];
+/** Fields a copy never takes from its base: its own identity and printing. */
+const NOT_COPIED = new Set(["_copy", "srd", "srd52", "basicRules", "basicRules2024", "reprintedAs", "otherSources", "additionalSources", "page",
+  "hasFluff", "hasFluffImages", "_versions", "isReprinted"]);
+/** A copy's base, as the slot table keys it. */
+function copyRef(kind: string, ref: J): string {
+  return kind === "subclass" ? [ref.name, ref.className, ref.classSource, ref.source].join("|") : `${ref.name}|${ref.source}`;
+}
+const sameItem = (item: J, x: J): boolean => item === x || (x && typeof x === "object" && typeof x.regex === "string"
+  ? new RegExp(x.regex, x.flags ?? "").test(typeof item === "string" ? item : String(item?.name ?? ""))
+  : typeof x === "string" && item && typeof item === "object" && item.name === x);
+const asList = (v: J): J[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
+function replaceText(v: J, re: RegExp, by: string): J {
+  if (typeof v === "string") return v.replace(re, by);
+  if (Array.isArray(v)) return v.map((x) => replaceText(x, re, by));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, replaceText(x, re, by)]));
+  return v;
+}
+/** `_mod`'s edits on a copy, in place: the list modes, text replacement and `setProp`. Other modes are skipped. */
+function applyMods(e: J, mods: J): void {
+  for (const [prop, specs] of Object.entries(mods ?? {}) as [string, J][]) {
+    for (const m of asList(specs)) {
+      if (m === "remove") { delete e[prop]; continue; }
+      if (!m || typeof m !== "object") continue;
+      const arr = (): J[] => (Array.isArray(e[prop]) ? e[prop] : (e[prop] = []));
+      const items = asList(m.items);
+      switch (m.mode) {
+        case "appendArr": arr().push(...items); break;
+        case "prependArr": e[prop] = [...items, ...arr()]; break;
+        case "appendIfNotExistsArr": for (const x of items) if (!arr().some((y) => JSON.stringify(y) === JSON.stringify(x))) arr().push(x); break;
+        case "insertArr": arr().splice(Number(m.index) || 0, 0, ...items); break;
+        case "removeArr": e[prop] = arr().filter((y) => !asList(m.names ?? m.items).some((x) => sameItem(y, x))); break;
+        case "replaceArr": case "replaceOrAppendArr": {
+          const a = arr();
+          const i = typeof m.replace === "object" && typeof m.replace?.index === "number" ? m.replace.index : a.findIndex((y) => sameItem(y, m.replace));
+          if (i >= 0 && i < a.length) a.splice(i, 1, ...items);
+          else if (m.mode === "replaceOrAppendArr") a.push(...items);
+          break;
+        }
+        case "replaceTxt": {
+          if (typeof m.replace !== "string") break;
+          const re = new RegExp(m.replace, (m.flags ?? "").includes("g") ? m.flags : `${m.flags ?? ""}g`);
+          const props = prop === "*" ? (Array.isArray(m.props) ? m.props : Object.keys(e).filter((k) => k !== "name" && k !== "source")) : [prop];
+          for (const p of props) if (e[p] !== undefined) e[p] = replaceText(e[p], re, String(m.with ?? ""));
+          break;
+        }
+        case "setProp": if (typeof m.prop === "string") e[m.prop.split(".")[0]] = m.value; break;
+      }
+    }
+  }
+}
+/**
+ * The data set with every copy resolved (D375): a copy whose base is in the same kind of the data takes the base's
+ * fields (not its printing: SRD flags, page, reprints), its own over them, then its `_mod`. A chain resolves from the
+ * root. A base the data doesn't have: the copy keeps only its own fields and is marked `copyOpen`. Every copy names its base, `copyOf`.
+ */
+export function resolveCopies(data: DataSet): DataSet {
+  const out: DataSet = { ...data };
+  for (const kind of COPY_KINDS) {
+    const arr = data[kind];
+    if (!Array.isArray(arr) || !arr.some((e: J) => e?._copy)) continue;
+    const index = new Map<string, J>();
+    for (const e of arr as J[]) if (e && typeof e === "object") index.set(entryKey(kind, e).toLowerCase(), e);
+    const done = new Map<J, J>();
+    const resolve = (e: J, seen: Set<J>): J => {
+      if (!e?._copy || typeof e._copy !== "object") return e;
+      const hit = done.get(e);
+      if (hit) return hit;
+      const ref = e._copy;
+      const own: J = Object.fromEntries(Object.entries(e).filter(([k]) => k !== "_copy"));
+      const raw = index.get(entryKey(kind, ref).toLowerCase());
+      let r: J;
+      if (!raw || raw === e || seen.has(raw)) r = { ...own, copyOf: copyRef(kind, ref), copyOpen: true };
+      else {
+        const base = resolve(raw, new Set([...seen, e]));
+        const keep = ref._preserve ?? {};
+        r = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "copyOf" && k !== "copyOpen" && (!NOT_COPIED.has(k) || keep[k])));
+        Object.assign(r, own);
+        // What it was made from; a chain whose root is missing stays open, on the root.
+        r.copyOf = base.copyOpen ? base.copyOf : copyRef(kind, ref);
+        if (base.copyOpen) r.copyOpen = true;
+        applyMods(r, ref._mod);
+      }
+      done.set(e, r);
+      return r;
+    };
+    out[kind] = (arr as J[]).map((e) => resolve(e, new Set()));
+  }
+  return out;
+}
+
+/** The fields of a table entry that come from each field of its data entry, by table: a copy whose base wasn't in its
+ *  data keeps only the ones its own data has, so `fillCopies` takes the rest from the base. */
+const FROM: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  classes: { hd: ["hd"], classFeatures: ["subclassLevel", "asiLevels", "expertiseLevels", "features", "hasMastery"], optionalfeatureProgression: ["options"],
+    featProgression: ["featProgression"], classTableGroups: ["masteries"], startingProficiencies: ["skills", "tools"], multiclassing: ["multiclassSkills"],
+    startingEquipment: ["equipmentOptions", "equipmentGroups", "equipmentSets"], spellcastingAbility: ["casting"], edition: ["edition"] },
+  subclasses: { subclassFeatures: ["features"], optionalfeatureProgression: ["options"], additionalSpells: ["grantedSpells"], spellcastingAbility: ["casting"], edition: ["edition"] },
+  species: { size: ["size"], skillProficiencies: ["skills"], toolProficiencies: ["tools"], languageProficiencies: ["languages"], ability: ["ability"], feats: ["feats"],
+    _versions: ["versions"], additionalSpells: ["spellGroups", "spellAbility", "cantripChoose", "grantedSpells"], edition: ["edition"] },
+  backgrounds: { ability: ["ability"], skillProficiencies: ["skills"], toolProficiencies: ["tools"], languageProficiencies: ["languages"], feats: ["feats"],
+    startingEquipment: ["equipmentOptions", "equipmentGroups", "equipmentSets"], edition: ["edition"] },
+  feats: { category: ["category"], repeatable: ["repeatable"], ability: ["abilityChoose", "abilityFixed"], skillProficiencies: ["skills"], toolProficiencies: ["tools"],
+    expertise: ["expertise"], _versions: ["versions"], additionalSpells: ["cantripChoose", "spellChoose", "grantedSpells"], prerequisite: ["prereqLevel"], edition: ["edition"] },
+  optionalFeatures: { featureType: ["types"], prerequisite: ["prereqLevel"], featProgression: ["feats"], additionalSpells: ["grantedSpells"], edition: ["edition"] },
+};
+/** A table entry of an open copy: the fields its own data doesn't give dropped (FROM), so the base's show through. */
+function openCopy(table: string, e: J, raw: J): J {
+  if (raw.copyOf) e.copyOf = raw.copyOf;
+  if (!raw.copyOpen) return e;
+  for (const [field, outs] of Object.entries(FROM[table] ?? {})) if (raw[field] === undefined) for (const k of outs) delete e[k];
+  if (e.edition == null) delete e.edition;
+  e.copyOpen = true;
+  return e;
+}
+
+/**
+ * D375: the open copies of `table` (marked `copyOpen`) completed from their base: the first of `table` itself, then
+ * `bases` in order, that has it. The base's fields, the copy's own over them; never the base's SRD flag. A class keeps
+ * the base's features with a pick that it lists (`inherits`). A copy with no base found stays as it is.
+ */
+export function fillCopies(table: SlotTable, bases: readonly SlotTable[] = []): SlotTable {
+  const out: SlotTable = { ...table };
+  for (const t of Object.keys(FROM)) {
+    const own = table[t] as Record<string, J> | undefined;
+    if (!own || !Object.values(own).some((e: J) => e?.copyOpen)) continue;
+    const next: Record<string, J> = { ...own };
+    const find = (k: string, seen: Set<string>): J => {
+      const hit = [next, ...bases.map((b) => (b[t] ?? {}) as Record<string, J>)].map((m) => m[k] ?? Object.values(m).find((e: J) => uidOf(t, e).toLowerCase() === k.toLowerCase())).find(Boolean);
+      return hit?.copyOpen && !seen.has(hit.copyOf) ? fill(hit, new Set([...seen, k])) : hit;
+    };
+    const fill = (e: J, seen: Set<string>): J => {
+      const base = find(e.copyOf, seen);
+      if (!base || base === e || base.copyOpen) return e;
+      const r: J = { ...base, ...e, srd: Boolean(e.srd), copyOf: e.copyOf };
+      delete r.copyOpen;
+      if (t === "classes") {
+        const inherit = new Set<string>(e.inherits ?? []);
+        r.features = e.features === undefined ? base.features ?? {}
+          : { ...Object.fromEntries(Object.entries(base.features ?? {}).filter(([n]) => inherit.has(n))), ...e.features };
+        delete r.inherits;
+      }
+      return r;
+    };
+    for (const [k, e] of Object.entries(own)) if (e?.copyOpen) next[k] = fill(e, new Set([k]));
+    out[t] = next;
+  }
+  return out;
+}
+const uidOf = (t: string, e: J): string => (t === "subclasses" ? [e?.name, e?.className, e?.classSource, e?.source].join("|") : `${e?.name}|${e?.source}`);
+
 /** Option family codes → names. */
 export const FAMILIES: Readonly<Record<string, string>> = { EI: "Eldritch Invocations", MM: "Metamagic", "MV:B": "Maneuvers", "MV:C2-UA": "Maneuvers (UA)",
   AI: "Artificer Infusions", AS: "Arcane Shots", RN: "Runes", ED: "Elemental Disciplines", PB: "Pact Boons", "FS:F": "Fighting Styles (Fighter)",
@@ -262,7 +418,8 @@ const letterKeys = (groups: J): string[] => (Array.isArray(groups) ? groups : []
 export type SlotTable = Record<string, J>;
 
 /** Game data → the slot table. Pure: no I/O, no clock unless `generated` is left out. */
-export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTable {
+export function extractSlots(input: DataSet, opts: ExtractOptions = {}): SlotTable {
+  const data = resolveCopies(input);
   // Edition: the entity's own field when present, else inferred from its source's publication date (the data's book
   // lists, else `opts.sourceDates`). Homebrew and unknown sources stay null.
   const sourceEdition: Record<string, string> = {}, sourceGroup: Record<string, string | null> = {}, sourceDate: Record<string, string> = {};
@@ -315,16 +472,18 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
   for (const c of list(data, "class")) {
     if (c.isSidekick) continue;
     const feats = (Array.isArray(c.classFeatures) ? c.classFeatures : []).map((x: J) => (typeof x === "string" ? { uid: x } : { uid: String(x?.classFeature ?? ""), sub: Boolean(x?.gainSubclassFeature) }));
-    const parseUid = (u: string) => { const p = u.split("|"); return { name: p[0], level: Number(p[3]), source: p[4] || c.source }; };
+    // `Name|Class|ClassSource|Level|Source`: a copy lists its base class's features under that class (D375).
+    const parseUid = (u: string) => { const p = u.split("|"); return { name: p[0], cls: p[1] || c.name, clsSource: p[2] || c.source, level: Number(p[3]), source: p[4] || p[2] || c.source }; };
     const asiLevels = feats.filter((x: J) => /^Ability Score Improvement/.test(x.uid)).map((x: J) => parseUid(x.uid).level);
     const subFeat = feats.find((x: J) => x.sub);
     const subclassLevel = subFeat ? parseUid(subFeat.uid).level : null;
     const expertiseLevels = feats.filter((x: J) => /^Expertise/.test(x.uid)).map((x: J) => parseUid(x.uid).level);
     const features: Record<string, J> = {};
+    const inherits: string[] = [];
     for (const x of feats) {
-      const { name, level, source } = parseUid(x.uid);
-      const cf = classFeatures[[name, c.name, c.source, level, source].join("|")];
-      if (!cf) continue;
+      const { name, cls, clsSource, level, source } = parseUid(x.uid);
+      const cf = classFeatures[[name, cls, clsSource, level, source].join("|")];
+      if (!cf) { if (c.copyOpen && `${cls}|${clsSource}`.toLowerCase() === String(c.copyOf).toLowerCase()) inherits.push(name); continue; }
       const opts = optionNames(cf.entries);
       if (opts.length) features[name] = { level, options: opts };
     }
@@ -353,6 +512,8 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
         cantrips: c.cantripProgression ?? null, prepared: c.preparedSpellsProgression ?? null, known: c.spellsKnownProgression ?? null,
       } : null,
     };
+    if (c.copyOf) openCopy("classes", classes[uid(c)], c);
+    if (c.copyOpen) classes[uid(c)].inherits = [...new Set(inherits)];
   }
   // Subclass features by subclass: the features a subclass lists, matched by name, level, source, short name and class
   // name (not the class's source: a subclass printed again for a newer class keeps its older features).
@@ -378,6 +539,7 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
       name: s.name, shortName: s.shortName, className: s.className, classSource: s.classSource, source: s.source, edition: edition(s), srd: isSrd(s),
       features, options, grantedSpells: spells?.fixed ?? [], casting: s.spellcastingAbility ? { ability: s.spellcastingAbility, progression: s.casterProgression ?? null, cantrips: s.cantripProgression ?? null, prepared: s.preparedSpellsProgression ?? null, known: s.spellsKnownProgression ?? null } : null,
     };
+    if (s.copyOf) openCopy("subclasses", subclasses[[s.name, s.className, s.classSource, s.source].join("|")], s);
   }
 
   // ── species ───────────────────────────────────────────────────────────────────
@@ -394,6 +556,7 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
       ability: abilitySpec(r.ability), feats: (Array.isArray(r.feats) ? r.feats : []).map((f: J) => f.anyFromCategory ? { category: f.anyFromCategory.category, count: f.anyFromCategory.count ?? 1 } : { fixed: Object.keys(f) }),
       versions, spellGroups: sp?.groups ?? [], spellAbility: sp?.ability ?? null, cantripChoose: sp?.cantripChoose ?? 0, grantedSpells: sp?.fixed ?? [],
     };
+    if (r.copyOf) openCopy("species", species[uid(r)], r);
   }
   // 2014-style subraces become their own species entries, named this way: "Elf (Wood)|PHB".
   for (const s of Array.isArray(data.subrace) ? (data.subrace as J[]) : []) {
@@ -423,6 +586,7 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
       equipmentGroups: equipmentChoiceGroups(b.startingEquipment, itemsByKey),
       ...equipmentSets(b.startingEquipment, itemsByKey),
     };
+    if (b.copyOf) openCopy("backgrounds", backgrounds[uid(b)], b);
   }
 
   // ── feats ─────────────────────────────────────────────────────────────────────
@@ -437,6 +601,7 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
       cantripChoose: sp?.cantripChoose ?? 0, spellChoose: sp?.choose ?? 0, grantedSpells: sp?.fixed ?? [],
       prereqLevel: prereqLevel(f),
     };
+    if (f.copyOf) openCopy("feats", feats[uid(f)], f);
   }
 
   // ── optional features, spells ─────────────────────────────────────────────────
@@ -450,6 +615,7 @@ export function extractSlots(data: DataSet, opts: ExtractOptions = {}): SlotTabl
     // Spells the option grants outright (Pact of the Chain → Find Familiar): written, they are highlights (D201).
     const osp = additionalSpellsSpec(o.additionalSpells);
     if (osp?.fixed.length) optionalFeatures[uid(o)].grantedSpells = osp.fixed;
+    if (o.copyOf) openCopy("optionalFeatures", optionalFeatures[uid(o)], o);
   }
   const families = { ...FAMILIES };
   const spells: Record<string, J> = {};

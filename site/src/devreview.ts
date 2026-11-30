@@ -13,10 +13,13 @@ export function reviewOrigin(v: string | undefined): string | null {
   return v && LOOPBACK.test(v) ? v : null;
 }
 
-export async function withUiReview(res: Response, setting: string | undefined): Promise<Response> {
+/** The kit server's name for this checkout: `UI_REVIEW_PROJECT` in `.dev.vars` when two worktrees review at once, else `dndpaste`. */
+export const reviewProject = (v: string | undefined): string => (v && /^[\w.-]{1,40}$/.test(v) ? v : "dndpaste");
+
+export async function withUiReview(res: Response, setting: string | undefined, project?: string): Promise<Response> {
   const o = reviewOrigin(setting);
   if (!o || !(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
-  const body = (await res.text()).replace("</head>", `<script src="${o}/ui-review.js?p=dndpaste" async></script>\n</head>`);
+  const body = (await res.text()).replace("</head>", `<script src="${o}/ui-review.js?p=${reviewProject(project)}" async></script>\n</head>`);
   const h = new Headers(res.headers);
   h.set(
     "Content-Security-Policy",

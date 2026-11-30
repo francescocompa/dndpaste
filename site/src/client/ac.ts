@@ -242,7 +242,11 @@ export function mountAc(h: AcHost): Ac {
     if (!h.suggestOn() || document.activeElement !== h.ta || h.ta.selectionStart !== h.ta.selectionEnd) { acClose(); return; }
     if (scoreFill()) return;
     if (bonusFill()) return;
+    // T10.1 (D372): past the score and bonus lists, no list of theirs stays behind; a stale score list drew itself over
+    // the next spot's rows (the Gear line showed the Ability scores menu).
     acBonus = null;
+    acScore = null;
+    acSwap = false;
     // A key at the line's start (D170): the hint strip's keys, narrowed by what was typed.
     const ks = keySpotAt(h.ta.value, h.ta.selectionStart);
     const kk = ks ? suggestKeys(h.ta.value, ks) : [];
@@ -660,6 +664,8 @@ export function mountAc(h: AcHost): Ac {
       // A click in the list, even on a row its redraw just took out (the corner chip, a method pick, D321).
       if (ac.contains(e.target as Node) || !(e.target as Node).isConnected) return;
       const here = e.target === h.ta && h.ta.selectionStart === h.ta.selectionEnd;
+      // D372: a click in the text leaves the method list, which otherwise stays open while the caret moves (D323).
+      if (e.target === h.ta && acScore?.mode === "method") acClose();
       if (here && h.suggestOn() && scorePop()) return;
       if (here && h.names && h.suggestOn() && !opensOnClick(h.ta.value, h.ta.selectionStart) && swapList()) return;
       complete(here && (opensOnClick(h.ta.value, h.ta.selectionStart) || Boolean(scoreLineAt(h.ta.value, h.ta.selectionStart)?.fill) || Boolean(bonusSpotAt(h.ta.value, h.ta.selectionStart))));

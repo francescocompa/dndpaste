@@ -7,10 +7,12 @@
  */
 import { emit, parse, resolveKey } from "../../src/dndpaste.ts";
 import { PRESETS } from "./presets.ts";
-import { isWholeList } from "./ghost.ts";
+import { isWholeList, tableFor } from "./ghost.ts";
 import type { ClassPreset, Edition } from "./presets.ts";
 
 export type { Edition };
+/** T10.3 (D374): a class from your own sources, as Start a build lists it (its table, if any, is in your presets). */
+export interface OwnClass { name: string; source: string; edition?: Edition | null }
 export interface Row { cls: string; levels: number }
 
 export const MAX_LEVEL = 20;
@@ -22,12 +24,40 @@ export const OTHER_NAME = /^[A-Za-z][A-Za-z0-9' -]{0,39}(\|[A-Za-z0-9-]{1,12})?$
 export const CLASS_NAMES: readonly string[] = [...new Set(PRESETS.map((p) => p.name))];
 const SOURCE: Record<Edition, ClassPreset["source"]> = { "2014": "PHB", "2024": "XPHB" };
 
+/** T10.3 (D374): a class of yours as Start a build writes it, `Name|SOURCE`: the name as OTHER_NAME takes it, the
+ *  code its file declares (homebrew codes run longer than OTHER_NAME's 12). */
+const OWN_REF = /^[A-Za-z][A-Za-z0-9' -]{0,39}\|[A-Za-z0-9_-]{1,32}$/;
+/** The value Start a build gives a class of yours; null for one whose name or code could break the `Classes` line. */
+export function ownValue(c: OwnClass): string | null {
+  const v = `${c.name.trim()}|${c.source.trim()}`;
+  return OWN_REF.test(v) ? v : null;
+}
+/** The classes of yours Start a build lists: usable ones, not a bundled class's own printing, each once. */
+export function ownChoices(classes: readonly OwnClass[]): { value: string; name: string; source: string }[] {
+  const seen = new Set<string>();
+  const out: { value: string; name: string; source: string }[] = [];
+  for (const c of classes) {
+    const value = ownValue(c);
+    if (!value || seen.has(value.toLowerCase())) continue;
+    if (PRESETS.some((p) => p.name.toLowerCase() === c.name.trim().toLowerCase() && p.source.toLowerCase() === c.source.trim().toLowerCase())) continue;
+    seen.add(value.toLowerCase());
+    out.push({ value, name: c.name.trim(), source: c.source.trim() });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
+}
+
+/**
+ * The table for a class as a row names it: a bundled class by the edition's book; with `|SOURCE` (a class of yours,
+ * D374, or one typed as Other class), the bundled class of that book or one of your sources' (ghost.ts).
+ */
 export function presetFor(cls: string, edition: Edition): ClassPreset | undefined {
-  return PRESETS.find((p) => p.name === cls && p.source === SOURCE[edition]);
+  const bar = cls.lastIndexOf("|");
+  if (bar < 0) return PRESETS.find((p) => p.name === cls && p.source === SOURCE[edition]);
+  return tableFor({ name: cls.slice(0, bar).trim(), source: cls.slice(bar + 1).trim() }, edition);
 }
 
 const known = (cls: string) => CLASS_NAMES.includes(cls);
-const usable = (cls: string) => known(cls) || OTHER_NAME.test(cls.trim());
+const usable = (cls: string) => known(cls) || OTHER_NAME.test(cls.trim()) || OWN_REF.test(cls.trim());
 
 /**
  * Rows a build can use: a class from the table or another class's name (it sets the levels and owes nothing here),

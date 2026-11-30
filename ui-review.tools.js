@@ -223,6 +223,59 @@ const edLinOwn = async (x, name) => {
   return !reloadOnce(name)
 }
 
+// M10 site-a (D374): a JSON source with a class that has a table (Spell Warden) and one that has none (Drifter), stored
+// as /sources stores it, then one reload; Start a build then rows Spell Warden 3 + an empty Add a class row.
+const OWN_CLASSES = JSON.stringify({ class: [
+  { name: 'Spell Warden', source: 'MYHB', hd: { number: 1, faces: 8 }, subclassTitle: 'Order',
+    classFeatures: ['Ward|Spell Warden|MYHB|1', { classFeature: 'Warden Order|Spell Warden|MYHB|3', gainSubclassFeature: true }, 'Ability Score Improvement|Spell Warden|MYHB|4'] },
+  { name: 'Drifter', source: 'MYHB' },
+] })
+const m10Own = async (x, name) => {
+  await x.waitFor('form.pform textarea.src')
+  if (document.querySelector('.dbar:not([hidden])')) { putDraft('new', null); if (reloadOnce(name)) return false }
+  if (!(await srcIdb('readonly')).some((r) => r.name === 'own-classes.json')) {
+    const [{ fromFile }, n] = await Promise.all([import(`${location.origin}/assets/yours.js`), import(`${location.origin}/assets/names.js`)])
+    const rec = await fromFile(new File([OWN_CLASSES], 'own-classes.json', { type: 'application/json' }), n.FEAT_CATEGORIES)
+    const all = await srcIdb('readwrite', (st) => st.put(rec))
+    try { localStorage.setItem(SRC_SUMMARY, JSON.stringify({ n: all.length + 1, on: all.length + 1 })) } catch { /* storage blocked */ }
+    if (reloadOnce(name)) return false
+  }
+  if (editor().value) { typeIn(''); await x.sleep(100) }
+  await x.waitFor('.sb option[value="Spell Warden|MYHB"]', 6000)
+  starter([['Spell Warden|MYHB', 3]])
+  await x.click('.sb .sbadd'); await x.sleep(150)
+  return true
+}
+
+// M10 site-a2 (D375–D377): a source with two copies of bundled 2024 classes (`_copy`, names only, as homebrew files
+// write a reskin): Shade Hunter copies Ranger|XPHB, a Paladin of the same book copies Paladin|XPHB. Stored as /sources
+// stores it, then one reload. `rows` for Start a build, or `text` straight into the editor.
+const COPY_CLASSES = JSON.stringify({ class: [
+  { name: 'Shade Hunter', source: 'MYHB', _copy: { name: 'Ranger', source: 'XPHB' },
+    classFeatures: ['Spellcasting|Shade Hunter|MYHB|1', 'Favored Enemy|Ranger|XPHB|1', 'Weapon Mastery|Ranger|XPHB|1', 'Deft Explorer|Shade Hunter|MYHB|2',
+      'Fighting Style|Shade Hunter|MYHB|2', { classFeature: 'Shade Hunter Subclass|Shade Hunter|MYHB|3', gainSubclassFeature: true },
+      'Ability Score Improvement|Ranger|XPHB|4', 'Ability Score Improvement|Ranger|XPHB|8', 'Expertise|Ranger|XPHB|9', 'Ability Score Improvement|Ranger|XPHB|12',
+      'Ability Score Improvement|Ranger|XPHB|16', 'Epic Boon|Ranger|XPHB|19'] },
+  { name: 'Paladin', source: 'MYHB', _copy: { name: 'Paladin', source: 'XPHB' } },
+] })
+const m10Copy = async (x, name, rows, text) => {
+  await x.waitFor('form.pform textarea.src')
+  if (document.querySelector('.dbar:not([hidden])')) { putDraft('new', null); if (reloadOnce(name)) return false }
+  if (!(await srcIdb('readonly')).some((r) => r.name === 'copy-classes.json')) {
+    const [{ fromFile }, n] = await Promise.all([import(`${location.origin}/assets/yours.js`), import(`${location.origin}/assets/names.js`)])
+    const rec = await fromFile(new File([COPY_CLASSES], 'copy-classes.json', { type: 'application/json' }), n.FEAT_CATEGORIES)
+    const all = await srcIdb('readwrite', (st) => st.put(rec))
+    try { localStorage.setItem(SRC_SUMMARY, JSON.stringify({ n: all.length + 1, on: all.length + 1 })) } catch { /* storage blocked */ }
+    if (reloadOnce(name)) return false
+  }
+  if (text !== undefined) { await acSetup(x, name, text); return true }
+  if (editor().value) { typeIn(''); await x.sleep(100) }
+  await x.waitFor('.sb option[value="Shade Hunter|MYHB"]', 6000)
+  starter(rows); await x.sleep(100)
+  document.querySelector('.sb .sbmake')?.click(); await x.sleep(400)
+  return true
+}
+
 uiReview.config({
   schema: 1,
   groups: [
@@ -676,6 +729,32 @@ uiReview.config({
     'm9b2-bg': async (x) => { await acSetup(x, 'm9b2-bg', 'Vesk\nRules: 2024\nClasses: Fighter 1\n\nBackground: Sage\nGear: '); await gearHalf(x, 'mundane') },
     'm9b2-level': (x) => acSetup(x, 'm9b2-level', 'Vesk\nRules: 2024\nClasses: Fighter 1 / Wizard 1\n\nL1 Fighter|XPHB\n\nL2 '),
     'm9b2-tidy': async (x) => { await acSetup(x, 'm9b2-tidy', M9B_SNAP); editor().blur(); await x.sleep(600) },
+    // M10 site-a (D372–D374): the Gear line after the method list, the way back from /sources, your classes in Start a build.
+    'm10-gear': async (x) => {
+      await scoreSetup(x, 'm10-gear', S_ARRAY.replace('L1 Cleric|XPHB\n', 'L1 Cleric|XPHB\nGear: \n'))
+      await x.waitFor('.ed .wsm'); await x.click('.ed .wsm'); await x.sleep(250)
+      await clickAt(x, editor().value, editor().value.indexOf('Gear: ') + 6)
+    },
+    'm10-trip': async (x) => { await laidPreset(x, 'm10-trip', [['Fighter', 3]]); await x.sleep(800); await x.click('.top .dbtn'); await x.sleep(200) },
+    'm10-back': async (x) => {
+      await x.waitFor('.srcp')
+      if (!document.querySelector('.srcp .srcback')) {
+        sessionStorage.setItem('dndpaste.sources-from', JSON.stringify({ to: '/', build: true }))
+        if (reloadOnce('m10-back')) return
+      }
+      await x.waitFor('.srcp .srcback')
+    },
+    'm10-own': (x) => m10Own(x, 'm10-own'),
+    'm10-laid': async (x) => { if (!(await m10Own(x, 'm10-laid'))) return; await x.click('.sbmake'); await x.sleep(400) },
+    // M10 site-a2 (D375–D377): a copied class laid out, its level-up, a bare pick of yours on a new level, two Paladins.
+    'm10b-laid': (x) => m10Copy(x, 'm10b-laid', [['Shade Hunter|MYHB', 3]]),
+    'm10b-lens': async (x) => { if (await m10Copy(x, 'm10b-lens', [['Shade Hunter|MYHB', 3]])) { editor().blur(); await x.sleep(300) } },
+    'm10b-pick': async (x) => {
+      if (!(await m10Copy(x, 'm10b-pick', null, 'Vesk\nRules: 2024\nClasses: Fighter 1\n\nL1 Fighter|XPHB\n'))) return
+      editor().blur(); await x.sleep(300); await x.click('.ed .lens [data-new]'); await x.sleep(300)
+      document.querySelectorAll('.ac .ao').forEach((o) => { if (/Shade Hunter/.test(o.textContent)) o.scrollIntoView({ block: 'nearest' }) })
+    },
+    'm10b-twin': async (x) => { if (await m10Copy(x, 'm10b-twin', null, 'Vesk\nRules: 2024\nClasses: Paladin|XPHB 1 / Paladin|MYHB 1\n\nL1 Paladin|XPHB\n\nL2 Paladin|MYHB\n')) { editor().blur(); await x.sleep(300) } },
     'm9b-custom-pop': (x) => scoreClick(x, 'm9b-custom-pop', S_ARRAY.replace('Scores:', 'Scores (custom):').replace('STR 8/', 'STR 17/'), 'STR 17'),
   },
 })

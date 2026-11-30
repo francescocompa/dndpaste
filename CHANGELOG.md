@@ -2,6 +2,15 @@
 
 Newest first. Versions follow `package.json`; the spec has its own number inside `SPEC.md`.
 
+## Unreleased
+- Library: `extractSlots` resolves copies (`_copy`, with the list and text edits of `_mod`) for classes, subclasses,
+  species, backgrounds, feats and optional features (D375). A copy takes its base's fields, its own over them, never
+  the base's SRD flag. Every copy names its base (`copyOf`). A copy whose base isn't in the same data keeps its own
+  fields and is marked `copyOpen`; the new `fillCopies(table, bases)` completes it from another table. A class's
+  features are now read under the class each feature names, so a copy finds its base's features. In the full 5etools
+  table, 152 subclasses, 26 backgrounds, 22 species and the 13 WoW homebrew classes gain their base's fields:
+  regenerate `data/slots.json`. `resolveCopies(data)` is exported too.
+
 ## 0.12.0 — 2026-11-22
 - **SPEC 0.12 (draft): Masteries add up, like Spells** (D337, D342–D344). A level's `Masteries` line lists only the
   masteries new at that level; `-Name` drops one (a swap is `Masteries: Flail, -Sap`); a name the build already holds

@@ -28,6 +28,7 @@ import {
   BEFORE_RELOAD, CHECK_EVERY_MS, CHECK_NOW, DISMISSED_KEY, stampText, toastHtml, updateChecker,
 } from "./update.ts";
 import type { Layout } from "./share.ts";
+import { SOURCES_FROM, backLink, leaveFor, leavesForSources } from "./back.ts";
 
 const root = document.documentElement;
 const store = displayStore(() => window.localStorage);
@@ -624,7 +625,38 @@ function wireUpdate(): void {
   window.addEventListener(CHECK_NOW, () => void checker.check(true));
 }
 
+// ---- T10.2 (D373): the way back from /sources ----
+function wireBack(): void {
+  const body = document.body;
+  // A plain click on a link to /sources: the editor hands its text over first, as for an update reload (form.ts), so
+  // it comes back loaded; then the page left, hash and all (an edit link's key), is kept for /sources' link back.
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
+    if (!a || body.classList.contains("sources") || !leavesForSources(a.getAttribute("href"), e)) return;
+    const build = body.classList.contains("new");
+    if (build) window.dispatchEvent(new Event(BEFORE_RELOAD));
+    const v = leaveFor(location.pathname + location.search + location.hash, build);
+    try { if (v) session()?.setItem(SOURCES_FROM, v); } catch { /* storage blocked: /sources shows no way back */ }
+  });
+  if (!body.classList.contains("sources")) return;
+  let stored: string | null = null;
+  try { stored = session()?.getItem(SOURCES_FROM) ?? null; } catch { /* storage blocked */ }
+  const b = backLink(stored);
+  const title = document.querySelector(".srcp .intro h1");
+  if (!b || !title) return;
+  // Review r1: a chevron on the title's left, its words only for screen readers and the tooltip.
+  const back = document.createElement("a");
+  back.className = "srcback";
+  back.href = b.href;
+  back.title = b.label;
+  back.setAttribute("aria-label", b.label);
+  back.innerHTML = icon("chevron-left");
+  title.classList.add("hasback");
+  title.prepend(back);
+}
+
 function init(): void {
+  wireBack();
   wireUpdate();
   wirePopovers();
   wireDisplay();

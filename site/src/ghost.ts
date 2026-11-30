@@ -62,11 +62,12 @@ export function tableFor(ref: Ref, rules: string | null): ClassPreset | undefine
 /** A class that prepares from its whole list (D190, D23): its table counts a `Prepared` loadout and never `Spells`.
  *  2024 Cleric, Druid, Paladin and Ranger. A Wizard keeps both: `Spells` is the spellbook. D212 (T09): a 2014 class
  *  whose table counts no `Spells` and whose 2024 twin prepares from its whole list (Cleric, Druid, Paladin; a 2014
- *  Ranger knows its spells, so it counts them). */
+ *  Ranger knows its spells, so it counts them). A copy of a 2024 class (D375) goes by its base. */
 export function isWholeList(table: ClassPreset): boolean {
   const own = (t: ClassPreset) => t.counted.includes("Prepared") && !t.counts.some((c) => c.Spells);
   if (table.source === "XPHB") return own(table);
-  const twin = PRESETS.find((p) => p.source === "XPHB" && p.name === table.name);
+  // D375: a class of yours that copies a 2024 class prepares as its base does.
+  const twin = PRESETS.find((p) => p.source === "XPHB" && (p.name === table.name || `${p.name}|${p.source}` === table.copyOf));
   return Boolean(twin && own(twin)) && !table.counts.some((c) => c.Spells);
 }
 

@@ -7,11 +7,13 @@
  * them. Every other field of a file is dropped on read, and a string that reads as text (long, or across lines) is
  * dropped from what is kept, so no rules text is ever stored or shown.
  */
-import { extractSlots, mergeData, FAMILIES } from "../../src/extract.ts";
+import { extractSlots, fillCopies, mergeData, FAMILIES } from "../../src/extract.ts";
+import { CLASS_BASES, SUPPLEMENT } from "./copybase.gen.ts";
 import type { DataSet, SlotTable } from "../../src/extract.ts";
 import { nameRows } from "./namerows.ts";
 import { presetRows } from "./presetrows.ts";
 import type { ClassPreset, SpeciesPreset } from "./presets.ts";
+import type { OwnClass } from "./preset.ts";
 // The names module's shape (names.gen.ts) without its data: the bundle gets the data at run time (D158).
 import type * as N from "./names.gen.ts";
 
@@ -329,7 +331,11 @@ export function builtinBookKinds(n: Names): Map<string, Map<Kind, number>> {
 }
 
 /** What the editor gets: the names module with yours merged in, and your classes' presets for ghost counts. */
-export interface Merged { names: Names; presets: ClassPreset[]; species: SpeciesPreset[] }
+export interface Merged {
+  names: Names; presets: ClassPreset[]; species: SpeciesPreset[];
+  /** T10.3 (D374): every class of yours for Start a build, a thin one too (`real` leaves it out of the presets). */
+  classes: OwnClass[];
+}
 
 /**
  * The built-in names with your sources merged in (D250, D253, D255). A built-in name stays when the built-in names,
@@ -337,7 +343,8 @@ export interface Merged { names: Names; presets: ClassPreset[]; species: Species
  * together by match. `OWN` maps each of your names (lower case) to its books, for the row's book (D250).
  */
 export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Merged {
-  const vis = visible(sources, sw);
+  // D375: a copy whose base its own source didn't have takes it from another of your sources, else a bundled class.
+  const vis = fillCopies(visible(sources, sw), [{ classes: CLASS_BASES }]);
   const allSpecies = vis.species ?? {};
   vis.species = dropVariants(allSpecies, n.SPECIES.map((r) => r[0]));
   const hide = covered(vis);
@@ -376,13 +383,14 @@ export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Me
   }
   out.OWN = own;
 
-  const p = presetRows(withVariants, {}, () => true);
+  const p = presetRows(withVariants, SUPPLEMENT, () => true);
   const edition = (name: string, source: string, tbl: string) => vis[tbl]?.[`${name}|${source}`]?.edition ?? undefined;
   const real = (r: J) => r.owes.some((o: string[]) => o.length) || r.counts.some((c: J) => Object.keys(c).length) || r.first.length;
   return {
     names: out as Names,
     presets: p.rows.filter(real).map((r) => ({ ...r, edition: edition(r.name, r.source, "classes") })),
     species: p.species.map((r) => ({ ...r, edition: edition(r.name, r.source, "species") })),
+    classes: p.rows.map((r) => ({ name: r.name, source: r.source, edition: edition(r.name, r.source, "classes") ?? null })),
   };
 }
 
