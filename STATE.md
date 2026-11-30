@@ -17,8 +17,10 @@ Working set: none
 Spawned: M10 site-a ✅ done, unmerged (T10.1, T10.2, T10.3a; D372–D374; tip 7aa9443, root + site 380 green, re-run by overseer)
   and site-b handed off at 305k: T10.4–T10.7 built on `claude/jovial-kowalevski-06dafc` (d714638, site 375 green); owed by
   **site-b2** (card 2026-11-29, works in site-b's worktree `site-logo-31de09`): fresh-eyes token fixes, /ui-review, D380–D387;
-  T10.3 (b)+(c) split off (his pick, site-a at 260k) to **site-a2**, card proposed 2026-11-29 (start it now: site-a reported), ids D375–D379, built on
-  site-a's branch `claude/unruffled-noyce-7125b8`; hand-over in side-session-notes. Cause of (c): the reader skips `_copy`.
+  **site-a2** ✅ done, unmerged: T10.3 (b)+(c) on `claude/cranky-hodgkin-ccc041` (46dedaf, contains site-a; D375–D378; root 322,
+  site 386). Library change (`resolveCopies`/`fillCopies`): visitors re-add sources added before it. Merge: keep both CHANGELOG
+  `Unreleased` headings and both sides of `yours.ts` `merge()`. Follow-ups (not scheduled): `L2 Sha`+Tab skips level-up;
+  the Demon Hunter's `includeSubclassesFrom` (Ranger subclasses) isn't offered.
   Next after both report: overseer reviews each diff, merges site-a2 (it contains site-a) then site-b (keep both sides in `yours.ts`, DECISIONS, CHANGELOG),
   verify, release, deploy.
 
