@@ -519,3 +519,8 @@ test("real builds against the full extract (skipped when data/slots.json is abse
     for (const w of warnings) assert.match(w.message, /\|HB|Skills|Agonizing Blast|2 of 3 Spells written/, `${name}: ${w.message}`);
   }
 });
+
+test("D388: a class the table lacks has no spell list to be off", () => {
+  const f = run("Rules: 2014\nClasses: Artificer 1\n\nL1 Artificer\nCantrips: Guidance, Mending");
+  assert.ok(!has(f, "misplaced", /spell list/), JSON.stringify(f));
+});

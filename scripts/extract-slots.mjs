@@ -35,7 +35,12 @@ try {
 } catch { /* optional */ }
 
 const full = extractSlots(mergeData(files), { featCategories });
-const srd = srdSubset(full);
+// The published books the committed subset may cite (D388). The data can't tell homebrew from a published book, so the
+// list is kept by hand: add a new official book's code to scripts/book-codes.json.
+const books = JSON.parse(readFileSync(new URL("./book-codes.json", import.meta.url), "utf8"));
+const srd = srdSubset(full, { books });
+const unlisted = full.meta.sources.filter((c) => !books.includes(c));
+if (unlisted.length) console.log("not in scripts/book-codes.json, left out of the subset:", unlisted.join(", "));
 
 mkdirSync(new URL("../data/srd/", import.meta.url), { recursive: true });
 writeFileSync(new URL("../data/slots.json", import.meta.url), JSON.stringify(full));

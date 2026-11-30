@@ -259,6 +259,11 @@ const TABLES = ["classes", "subclasses", "species", "backgrounds", "feats", "opt
 
 const uid = (e: J, extra: unknown[] = []) => [e.name, ...extra, e.source].join("|");
 const isSrd = (e: J) => Boolean(e.srd || e.srd52 || e.basicRules || e.basicRules2024);
+/** The books the SRD and Basic Rules come from. An entry of any other book is never in the subset, whatever its flags say. */
+const SRD_BOOKS: ReadonlySet<string> = new Set(["PHB", "XPHB", "DMG", "XDMG", "MM", "XMM"]);
+const inSubset = (e: J) => Boolean(e?.srd) && SRD_BOOKS.has(e.source);
+/** A spell entry → the classes and subclasses an SRD entry gives it (D388). Beside the table, so the table keeps its shape. */
+const srdSpellRefs = new WeakMap<object, { classes: Set<string>; subclasses: Set<string> }>();
 const named = (e: J) => e && typeof e === "object" && typeof e.name === "string" && typeof e.source === "string";
 const list = (d: DataSet, k: string): J[] => (Array.isArray(d[k]) ? (d[k] as J[]).filter(named) : []);
 
@@ -497,7 +502,7 @@ export function extractSlots(input: DataSet, opts: ExtractOptions = {}): SlotTab
       if (i >= 0 && g.rows) masteries = g.rows.map((r: J) => Number(r[i]) || 0);
     }
     const optionalClassFeatures: Record<string, J> = {};
-    for (const cf of Object.values(classFeatures)) if (cf.isClassFeatureVariant && cf.className === c.name && cf.classSource === c.source) optionalClassFeatures[cf.name] = { level: cf.level, source: cf.source };
+    for (const cf of Object.values(classFeatures)) if (cf.isClassFeatureVariant && cf.className === c.name && cf.classSource === c.source) optionalClassFeatures[cf.name] = { level: cf.level, source: cf.source, ...(isSrd(cf) ? { srd: true } : {}) };
     const sp = c.startingProficiencies ?? {};
     classes[uid(c)] = {
       name: c.name, source: c.source, edition: edition(c), srd: isSrd(c), hd: c.hd?.faces ?? null,
@@ -622,27 +627,43 @@ export function extractSlots(input: DataSet, opts: ExtractOptions = {}): SlotTab
   // Spell → class and subclass legality, keyed by the spell's own (lower case) source then its (lower case) name.
   // Names only. A spell may also carry its classes itself: a list of class names.
   const lookup = data.spellSources ?? {};
+  // The same lists as SRD entries alone give them, for the subset: matched with their books, so another book's class of
+  // an SRD class's name adds nothing.
+  const refKey = (...p: unknown[]) => p.join("|").toLowerCase();
+  const srdClasses = Object.values(classes).filter(inSubset);
+  const srdClassKeys = new Set(srdClasses.map((c: J) => refKey(c.name, c.source)));
+  const srdClassNames = new Set(srdClasses.map((c: J) => c.name));
+  const srdSubKeys = new Set(Object.values(subclasses).filter(inSubset).flatMap((s: J) => [s.name, s.shortName].map((n) => refKey(n, s.source, s.className, s.classSource))));
   const classesOf = (s: J) => {
     const entry: J = (lookup[String(s.source ?? "").toLowerCase()] as J)?.[String(s.name ?? "").toLowerCase()];
+    const srd = { classes: new Set<string>(), subclasses: new Set<string>() };
+    const cls: string[] = [];
+    const add = (name: string, isSrdRef: boolean) => { if (!cls.includes(name)) cls.push(name); if (isSrdRef) srd.classes.add(name); };
     // Spells published outside the class's own book list their classes under `classVariant`; merge both.
-    const cls = [...new Set([entry?.class, entry?.classVariant].filter(Boolean).flatMap((m: J) => Object.values(m).flatMap((bySrc: J) => Object.keys(bySrc))))];
-    const own = Array.isArray(s.classes) ? s.classes : Array.isArray(s.classes?.fromClassList) ? s.classes.fromClassList.map((c: J) => c?.name) : [];
-    for (const c of own) if (typeof c === "string" && !cls.includes(c)) cls.push(c);
+    for (const m of [entry?.class, entry?.classVariant].filter(Boolean)) {
+      for (const [clsSource, byName] of Object.entries(m) as [string, J][]) for (const name of Object.keys(byName)) add(name, srdClassKeys.has(refKey(name, clsSource)));
+    }
+    for (const c of Array.isArray(s.classes) ? s.classes : []) if (typeof c === "string") add(c, srdClassNames.has(c));
+    for (const c of Array.isArray(s.classes?.fromClassList) ? s.classes.fromClassList : []) if (typeof c?.name === "string") add(c.name, srdClassKeys.has(refKey(c.name, c.source)));
     const subs = new Set<string>();
-    if (entry?.subclass) {
-      for (const grouping of Object.values(entry.subclass) as J[]) {
-        for (const [className, srcMap] of Object.entries(grouping) as [string, J][]) {
-          for (const subMap of Object.values(srcMap) as J[]) {
-            for (const [subKey, subVal] of Object.entries(subMap) as [string, J][]) subs.add(`${subVal?.name || subKey}|${className}`);
+    for (const [clsSource, grouping] of Object.entries(entry?.subclass ?? {}) as [string, J][]) {
+      for (const [className, srcMap] of Object.entries(grouping) as [string, J][]) {
+        for (const [subSource, subMap] of Object.entries(srcMap) as [string, J][]) {
+          for (const [subKey, subVal] of Object.entries(subMap) as [string, J][]) {
+            const ref = `${subVal?.name || subKey}|${className}`;
+            subs.add(ref);
+            if ([subVal?.name, subKey].some((n) => n && srdSubKeys.has(refKey(n, subSource, className, clsSource)))) srd.subclasses.add(ref);
           }
         }
       }
     }
-    return { classes: cls, subclasses: [...subs] };
+    return { classes: cls, subclasses: [...subs], srd };
   };
   for (const s of list(data, "spell")) {
-    const { classes: cls, subclasses: subs } = classesOf(s);
-    spells[uid(s)] = { name: s.name, source: s.source, edition: edition(s), srd: isSrd(s), level: s.level, classes: cls, ...(subs.length ? { subclasses: subs } : {}) };
+    const { classes: cls, subclasses: subs, srd } = classesOf(s);
+    const spell = { name: s.name, source: s.source, edition: edition(s), srd: isSrd(s), level: s.level, classes: cls, ...(subs.length ? { subclasses: subs } : {}) };
+    spells[uid(s)] = spell;
+    srdSpellRefs.set(spell, srd);
   }
   const full: SlotTable = { meta: null, classes, subclasses, species, backgrounds, feats, optionalFeatures, families, featCategories: { ...(opts.featCategories ?? {}) }, spells, items, magicVariants };
   for (const k of TABLES) for (const e of Object.values(full[k]) as J[]) e.core = core(e);
@@ -658,10 +679,34 @@ export function extractSlots(input: DataSet, opts: ExtractOptions = {}): SlotTab
   return full;
 }
 
-/** The SRD-flagged part of a slot table (the committed subset). */
-export function srdSubset(full: SlotTable): SlotTable {
-  const pick = (tbl: Record<string, J>) => Object.fromEntries(Object.entries(tbl).filter(([, v]) => v.srd));
-  const srd: SlotTable = { meta: { ...full.meta, subset: "srd" }, families: full.families, featCategories: full.featCategories, ...Object.fromEntries(TABLES.map((k) => [k, pick(full[k])])) };
-  srd.meta.counts = Object.fromEntries(Object.keys(full.meta.counts).map((k) => [k, Object.keys(srd[k]).length]));
-  return srd;
+/**
+ * The SRD-flagged part of a slot table (the committed subset), D388. An entry needs its own flag and an SRD or Basic
+ * Rules book. What an entry names beside itself is held to the same: a class's optional features, a spell's classes and
+ * subclasses, a copy's base. `books`: the published book codes `meta` may cite beside the subset's own (D205); any other
+ * code the full table cites is left out. The classes of a spell are exact for a table `extractSlots` has just made;
+ * on any other table they are matched by name alone.
+ */
+export function srdSubset(full: SlotTable, opts: { books?: readonly string[] } = {}): SlotTable {
+  const pick = (tbl: Record<string, J>) => Object.fromEntries(Object.entries(tbl).filter(([, v]) => inSubset(v)));
+  const tables: Record<string, Record<string, J>> = Object.fromEntries(TABLES.map((k) => [k, pick(full[k])]));
+  for (const tbl of Object.values(tables)) {
+    for (const [k, e] of Object.entries(tbl)) if (e.copyOf && !tbl[e.copyOf]) tbl[k] = Object.fromEntries(Object.entries(e).filter(([f]) => f !== "copyOf"));
+  }
+  for (const [k, c] of Object.entries(tables.classes)) {
+    if (c.optionalClassFeatures) tables.classes[k] = { ...c, optionalClassFeatures: pick(c.optionalClassFeatures) };
+  }
+  const classNames = new Set(Object.values(tables.classes).map((c) => c.name));
+  const subRefs = new Set(Object.values(tables.subclasses).flatMap((s) => [s.name, s.shortName].map((n) => `${n}|${s.className}`)));
+  for (const [k, e] of Object.entries(tables.spells)) {
+    const exact = srdSpellRefs.get(full.spells[k]);
+    const { subclasses, ...rest } = e;
+    const subs = (subclasses ?? []).filter((r: string) => (exact ? exact.subclasses.has(r) : subRefs.has(r)));
+    tables.spells[k] = { ...rest, ...(e.classes ? { classes: e.classes.filter((c: string) => classNames.has(c) && (exact?.classes.has(c) ?? true)) } : {}), ...(subs.length ? { subclasses: subs } : {}) };
+  }
+  const books = new Set([...(opts.books ?? []), ...TABLES.flatMap((k) => Object.values(tables[k]).map((e) => e.source))]);
+  const meta: J = { ...full.meta, subset: "srd", counts: Object.fromEntries(TABLES.map((k) => [k, Object.keys(tables[k]).length])) };
+  if (meta.sources) meta.sources = meta.sources.filter((c: string) => books.has(c));
+  if (meta.sourceDates) meta.sourceDates = Object.fromEntries(Object.entries(meta.sourceDates).filter(([c]) => books.has(c)));
+  if (meta.settingSources) meta.settingSources = meta.settingSources.filter((c: string) => books.has(c));
+  return { meta, families: full.families, featCategories: full.featCategories, ...tables };
 }
