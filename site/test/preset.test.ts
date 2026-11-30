@@ -41,9 +41,11 @@ test("preset table (D123, D125): 12 classes in 2014 and 2024, 20 levels each, pr
 });
 
 test("the committed table is what the script makes from the committed slot table (D115)", () => {
-  const out = join(mkdtempSync(join(tmpdir(), "presets-")), "presets.ts");
-  execFileSync(process.execPath, [new URL("../scripts/presets.mjs", import.meta.url).pathname, out]);
+  const dir = mkdtempSync(join(tmpdir(), "presets-"));
+  const out = join(dir, "presets.ts"), bases = join(dir, "copybase.gen.ts");
+  execFileSync(process.execPath, [new URL("../scripts/presets.mjs", import.meta.url).pathname, out, bases]);
   assert.equal(readFileSync(out, "utf8"), readFileSync(new URL("../src/presets.ts", import.meta.url), "utf8"), "run node site/scripts/presets.mjs");
+  assert.equal(readFileSync(bases, "utf8"), readFileSync(new URL("../src/copybase.gen.ts", import.meta.url), "utf8"), "run node site/scripts/presets.mjs (D375)");
 });
 
 test("every single-class preset at level 1 and level 20, both editions, parses with no E-code and is canonical", () => {

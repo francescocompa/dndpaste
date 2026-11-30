@@ -74,3 +74,123 @@ test("D365: a starting-equipment letter keeps what it holds, names and numbers o
   assert.equal("equipmentSets" in t.backgrounds["Hermit|MYHB"], false, "no letters, no field");
   assert.ok(!JSON.stringify(t).includes(DESCRIPTION));
 });
+
+// D375: a copy (`_copy`) takes its base's fields, its own over them, then its `_mod`. A synthetic base and copy here;
+// the real WoW Demon Hunter (a copy of Ranger|XPHB) too when the local mirror has it (never committed).
+const BASE = {
+  name: "Tracker", source: "MYHB", srd: true, hd: { faces: 10 }, edition: "one",
+  classFeatures: ["Mark|Tracker|MYHB|1", "Weapon Mastery|Tracker|MYHB|1", { classFeature: "Path|Tracker|MYHB|3", gainSubclassFeature: true },
+    "Ability Score Improvement|Tracker|MYHB|4", "Expertise|Tracker|MYHB|9"],
+  spellcastingAbility: "wis", casterProgression: "1/2", preparedSpellsChange: "restLong", preparedSpellsProgression: [2, 3, 4],
+  startingProficiencies: { skills: [{ choose: { from: ["athletics", "perception", "stealth"], count: 3 } }] },
+  multiclassing: { proficienciesGained: { skills: [{ choose: { from: ["stealth"], count: 1 } }] } },
+  startingEquipment: { defaultData: [{ A: [{ item: "longbow|xphb" }, { value: 700 }], B: [{ value: 15000 }] }] },
+  featProgression: [{ name: "Fighting Style", category: ["FS"], progression: { 2: 1 } }],
+  optionalfeatureProgression: [{ name: "Tricks", featureType: ["TR"], progression: [1, 2, 2] }],
+};
+const BASE_FEATURE = { name: "Mark", className: "Tracker", classSource: "MYHB", level: 1, source: "MYHB",
+  entries: [DESCRIPTION, { type: "options", entries: [{ name: "Hunted" }, { name: "Haunted" }] }] };
+const COPY = {
+  name: "Stalker", source: "HB2", _copy: { name: "Tracker", source: "MYHB",
+    _mod: { optionalfeatureProgression: { mode: "appendArr", items: { name: "Shadows", featureType: ["SH"], progression: [0, 1] } },
+      classTableGroups: { mode: "replaceTxt", replace: "Tracker", with: "Stalker" } } },
+  classFeatures: ["Mark|Tracker|MYHB|1", "Weapon Mastery|Tracker|MYHB|1", "Veil|Stalker|HB2|2", { classFeature: "Path|Stalker|HB2|3", gainSubclassFeature: true },
+    "Ability Score Improvement|Tracker|MYHB|4"],
+};
+
+test("D375: a copy whose base is in the data takes the base's fields, its own and its _mod over them", () => {
+  const t = extractSlots(mergeData([{ class: [BASE, COPY], classFeature: [BASE_FEATURE] }]), { generated: "2026-11-29" });
+  const c = t.classes["Stalker|HB2"];
+  assert.equal(c.hd, 10);
+  assert.equal(c.edition, "2024", "the base's edition field");
+  assert.equal(c.srd, false, "never the base's SRD flag");
+  assert.equal(c.copyOf, "Tracker|MYHB");
+  assert.equal(c.copyOpen, undefined);
+  assert.equal(c.skills.choose.count, 3);
+  assert.equal(c.multiclassSkills.choose.count, 1);
+  assert.deepEqual(c.equipmentOptions, ["A", "B"]);
+  assert.equal(c.casting.ability, "wis");
+  assert.deepEqual(c.casting.prepared, [2, 3, 4]);
+  assert.deepEqual(c.featProgression.FS.progression.slice(0, 3), [0, 1, 1]);
+  assert.deepEqual(Object.keys(c.options), ["TR", "SH"], "_mod appendArr");
+  assert.deepEqual(c.asiLevels, [4], "its own feature list, not the base's");
+  assert.deepEqual(c.expertiseLevels, []);
+  assert.equal(c.subclassLevel, 3);
+  assert.equal(c.hasMastery, true);
+  assert.deepEqual(c.features.Mark, { level: 1, options: ["Hunted", "Haunted"] }, "a base feature it lists, read under the base class");
+  assert.ok(!JSON.stringify(t).includes(DESCRIPTION));
+});
+
+test("D375: a copy whose base is missing stays open; fillCopies completes it from another table", async () => {
+  const { fillCopies } = await import("../src/extract.js");
+  const open = extractSlots(mergeData([{ class: [COPY] }]), { generated: "2026-11-29" });
+  const o = open.classes["Stalker|HB2"];
+  assert.equal(o.copyOpen, true);
+  assert.equal(o.hd, undefined, "a field its own data doesn't give is left for the base");
+  assert.deepEqual(o.asiLevels, [4], "its own feature list");
+  assert.deepEqual(o.inherits, ["Mark", "Weapon Mastery", "Ability Score Improvement"]);
+  const base = extractSlots(mergeData([{ class: [BASE], classFeature: [BASE_FEATURE] }]), { generated: "2026-11-29" });
+  const c = fillCopies(open, [base]).classes["Stalker|HB2"];
+  assert.equal(c.hd, 10);
+  assert.equal(c.casting.ability, "wis");
+  assert.equal(c.skills.choose.count, 3);
+  assert.deepEqual(c.asiLevels, [4]);
+  assert.deepEqual(c.expertiseLevels, [], "its own list wins over the base's");
+  assert.deepEqual(c.features, { Mark: { level: 1, options: ["Hunted", "Haunted"] } }, "the base's features it lists");
+  assert.equal(c.srd, false);
+  assert.equal(c.copyOpen, undefined);
+  assert.equal(c.inherits, undefined);
+  assert.equal(c.copyOf, "Tracker|MYHB");
+  assert.deepEqual(fillCopies(open, []).classes["Stalker|HB2"], o, "no base: unchanged");
+});
+
+test("D375: copies of other kinds, a chain and a loop", () => {
+  const t = extractSlots(mergeData([{
+    background: [{ name: "Sailor", source: "MYHB", skillProficiencies: [{ athletics: true }], feats: [{ "tough|xphb": true }] },
+      { name: "Pirate", source: "HB2", _copy: { name: "Sailor", source: "MYHB" }, toolProficiencies: [{ "navigator's tools": true }] }],
+    feat: [{ name: "Grit", source: "MYHB", category: "G", repeatable: true },
+      { name: "Grit II", source: "HB2", _copy: { name: "Grit", source: "MYHB" } },
+      { name: "Grit III", source: "HB2", _copy: { name: "Grit II", source: "HB2" } },
+      { name: "Loop", source: "HB2", _copy: { name: "Loop", source: "HB2" } }],
+    race: [{ name: "Kin", source: "MYHB", size: ["M"], skillProficiencies: [{ perception: true }] },
+      { name: "Far Kin", source: "HB2", _copy: { name: "Kin", source: "MYHB", _mod: { size: { mode: "appendArr", items: "S" } } } }],
+    subclass: [{ name: "Smoke", shortName: "Smoke", className: "Gunslinger", classSource: "MYHB", source: "MYHB", spellcastingAbility: "int" },
+      { name: "Ash", shortName: "Ash", className: "Gunslinger", classSource: "MYHB", source: "HB2",
+        _copy: { name: "Smoke", shortName: "Smoke", className: "Gunslinger", classSource: "MYHB", source: "MYHB" } }],
+  }]), { generated: "2026-11-29" });
+  assert.equal(t.backgrounds["Pirate|HB2"].skills.fixed[0], "athletics");
+  assert.equal(t.backgrounds["Pirate|HB2"].tools.fixed[0], "navigator's tools");
+  assert.deepEqual(t.backgrounds["Pirate|HB2"].feats, ["tough"]);
+  assert.equal(t.feats["Grit III|HB2"].category, "G", "a chain resolves from its root");
+  assert.equal(t.feats["Grit III|HB2"].copyOf, "Grit II|HB2");
+  assert.equal(t.feats["Loop|HB2"].copyOpen, true, "a loop stays open, and ends");
+  assert.deepEqual(t.species["Far Kin|HB2"].size, ["M", "S"]);
+  assert.equal(t.subclasses["Ash|Gunslinger|MYHB|HB2"].casting.ability, "int");
+  assert.equal(t.subclasses["Ash|Gunslinger|MYHB|HB2"].copyOf, "Smoke|Gunslinger|MYHB|MYHB");
+});
+
+const MIRROR = `${process.env.HOME}/Documents/D&D/5etool_mirror/5etools-src-main/data/class`;
+test("D375: the WoW Demon Hunter, a copy of Ranger|XPHB, with and without the Ranger in the data", async (t) => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  if (!existsSync(`${MIRROR}/class-demonhunter.json`)) { t.skip("no local mirror"); return; }
+  const { fillCopies } = await import("../src/extract.js");
+  const load = (f: string) => JSON.parse(readFileSync(`${MIRROR}/${f}`, "utf8"));
+  const dh = load("class-demonhunter.json");
+  const both = extractSlots(mergeData([load("class-ranger.json"), dh]), { generated: "2026-11-29" });
+  const alone = fillCopies(extractSlots(mergeData([dh]), { generated: "2026-11-29" }), [both]);
+  for (const c of [both.classes["Demon Hunter|WoW"], alone.classes["Demon Hunter|WoW"]]) {
+    assert.equal(c.hd, 10);
+    assert.equal(c.edition, "2024");
+    assert.equal(c.skills.choose.count, 3);
+    assert.equal(c.multiclassSkills.choose.count, 1);
+    assert.deepEqual(c.equipmentOptions, ["A", "B"]);
+    assert.equal(c.casting.ability, "wis");
+    assert.equal(c.casting.prepared.length, 20);
+    assert.ok(c.featProgression["FS/FS:R"] || Object.keys(c.featProgression).some((k) => k.startsWith("FS")), "the Fighting Style feat at 2");
+    assert.equal(c.subclassLevel, 3);
+    assert.deepEqual(c.asiLevels, [4, 8, 12, 16]);
+    assert.deepEqual(c.expertiseLevels, [9]);
+    assert.equal(c.hasMastery, true);
+    assert.equal(c.copyOf, "Ranger|XPHB");
+  }
+});

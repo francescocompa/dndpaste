@@ -2,7 +2,7 @@
  * Slot table → class presets and species lines (D121–D125, D129–D133, D211): the keys a class owes at each class level,
  * as the checker counts them, and the picks each counted line expects (the editor's ghost counts). Key names,
  * numbers, and the names of features with a pick (D313). Pure, shared by scripts/presets.mjs (the bundled SRD presets, presets.ts) and by the browser for the
- * visitor's own classes (D246), which get no supplement: a count only the supplement knows stays unknown.
+ * visitor's own classes (D246). The supplement is keyed by `Name|SOURCE`: a copy (D375) takes its base's entries.
  */
 // The slot table is untyped JSON from the extractor (src/extract.ts).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,15 +28,17 @@ for (const cd of Object.values(slots.classes ?? {}) as J[]) {
   if (!keep(cd)) continue;
   const y2024 = cd.source === "XPHB" || (cd.source !== "PHB" && cd.edition === "2024");
   const uid = `${cd.name}|${cd.source}`;
+  const own = (m: J) => m?.[uid] ?? (cd.copyOf ? m?.[cd.copyOf] : undefined);
   const owes: string[][] = [];
   const counts: J[] = [];
   // D313: the names of the features with a pick, by class level (`Divine Order` at 1), so a `Feature` line can name it.
   const features: Record<number, string[]> = {};
   const cast = cd.casting;
-  const book = sup.spellbook?.[uid];
+  const book = own(sup.spellbook);
+  const picks = Object.values(own(sup.classFeaturePicks) ?? {}) as J[];
   // The mastery loadout by class level: the table's progression, else the supplement's fixed count (a class whose
   // table entry has mastery but no progression: 2024 Paladin, Ranger, Rogue).
-  const fixed = sup.masteryCount?.[uid];
+  const fixed = own(sup.masteryCount);
   const masteries = cd.masteries ?? (fixed ? Array.from({ length: 20 }, () => fixed) : null);
   // Keys this class has a count for (D129). A loadout total neither file has (masteries without a progression) or
   // that needs the ability modifier (a 2014 prepare count) is unknown, so the editor shows no ghost for it.
@@ -60,14 +62,14 @@ for (const cd of Object.values(slots.classes ?? {}) as J[]) {
     }
     const cast = cd.casting;
     if (delta(cast?.cantrips, k) > 0) keys.add("Cantrips");
-    if (sup.spellbook?.[uid]) keys.add("Spells");
+    if (book) keys.add("Spells");
     else if (cast?.preparedChange === "level" ? delta(cast.prepared, k) > 0 : delta(cast?.known, k) > 0) keys.add("Spells");
     for (const [name, fs] of Object.entries(cd.features ?? {}) as [string, J][]) {
       if (fs.level !== k) continue;
       keys.add("Feature");
       (features[k] ??= []).push(name);
     }
-    for (const fp of Object.values(sup.classFeaturePicks?.[uid] ?? {}) as J[]) if (fp.levels.includes(k)) keys.add(fp.key);
+    for (const fp of picks) if (fp.levels.includes(k)) keys.add(fp.key);
     owes.push([...keys]);
     // The counts at class level k: gains, except the two loadouts (Masteries, Prepared), which are the total from k.
     const c: Record<string, number> = {
@@ -78,7 +80,7 @@ for (const cd of Object.values(slots.classes ?? {}) as J[]) {
       Masteries: masteries?.[k - 1] ?? 0,
       Prepared: counted.includes("Prepared") ? cast.prepared[k - 1] ?? 0 : 0,
     };
-    for (const fp of Object.values(sup.classFeaturePicks?.[uid] ?? {}) as J[]) if (fp.levels.includes(k) && fp.key in c) c[fp.key] += fp.count;
+    for (const fp of picks) if (fp.levels.includes(k) && fp.key in c) c[fp.key] += fp.count;
     counts.push(Object.fromEntries(Object.entries(c).filter(([key, v]) => v > 0 && counted.includes(key))));
   }
   // Class level 1 differs by when the class is taken: the first class owes its skills and starting gear (a letter
@@ -88,7 +90,8 @@ for (const cd of Object.values(slots.classes ?? {}) as J[]) {
   if (cd.equipmentOptions?.length && y2024) first.push("Gear");
   const multi = count(cd.multiclassSkills) ? ["Skills"] : [];
   const skills = [count(cd.skills), count(cd.multiclassSkills)];
-  rows.push({ name: cd.name, source: cd.source, first, multi, owes, counted, skills, counts, ...(Object.keys(features).length ? { features } : {}) });
+  rows.push({ name: cd.name, source: cd.source, first, multi, owes, counted, skills, counts, ...(Object.keys(features).length ? { features } : {}),
+    ...(cd.copyOf ? { copyOf: cd.copyOf } : {}) });
 }
 rows.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
 
@@ -100,12 +103,13 @@ const species: J[] = [];
 for (const sd of Object.values(slots.species ?? {}) as J[]) {
   if (!keep(sd)) continue;
   const uid = `${sd.name}|${sd.source}`;
+  const key = sup.lineageTrait?.[uid] === undefined && sd.copyOf ? sd.copyOf : uid;
   const lines: [string, number | string][] = [];
   for (const [key, n] of [["Skills", count(sd.skills)], ["Tools", count(sd.tools)], ["Languages", count(sd.languages)],
     ["Feat", sum((sd.feats ?? []).map((f: J) => f.count ?? 0))]] as [string, number][]) if (n > 0) lines.push([key, n]);
-  const trait = sup.lineageTrait?.[uid] !== undefined ? sup.lineageTrait[uid] : sd.versions?.length ? `${sd.name} Lineage` : null;
+  const trait = sup.lineageTrait?.[key] !== undefined ? sup.lineageTrait[key] : sd.versions?.length ? `${sd.name} Lineage` : null;
   if (trait) lines.push(["Species", trait]);
-  for (const f of Object.keys(sup.speciesFeatures?.[uid] ?? {})) if (f !== trait) lines.push(["Feature", f]);
+  for (const f of Object.keys(sup.speciesFeatures?.[uid] ?? sup.speciesFeatures?.[sd.copyOf] ?? {})) if (f !== trait) lines.push(["Feature", f]);
   if (lines.length) species.push({ name: sd.name, source: sd.source, lines });
 }
 species.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));

@@ -7,7 +7,8 @@
  * them. Every other field of a file is dropped on read, and a string that reads as text (long, or across lines) is
  * dropped from what is kept, so no rules text is ever stored or shown.
  */
-import { extractSlots, mergeData, FAMILIES } from "../../src/extract.ts";
+import { extractSlots, fillCopies, mergeData, FAMILIES } from "../../src/extract.ts";
+import { CLASS_BASES, SUPPLEMENT } from "./copybase.gen.ts";
 import type { DataSet, SlotTable } from "../../src/extract.ts";
 import { nameRows } from "./namerows.ts";
 import { presetRows } from "./presetrows.ts";
@@ -342,7 +343,8 @@ export interface Merged {
  * together by match. `OWN` maps each of your names (lower case) to its books, for the row's book (D250).
  */
 export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Merged {
-  const vis = visible(sources, sw);
+  // D375: a copy whose base its own source didn't have takes it from another of your sources, else a bundled class.
+  const vis = fillCopies(visible(sources, sw), [{ classes: CLASS_BASES }]);
   const allSpecies = vis.species ?? {};
   vis.species = dropVariants(allSpecies, n.SPECIES.map((r) => r[0]));
   const hide = covered(vis);
@@ -381,7 +383,7 @@ export function merge(n: Names, sources: readonly SourceRec[], sw: Switches): Me
   }
   out.OWN = own;
 
-  const p = presetRows(withVariants, {}, () => true);
+  const p = presetRows(withVariants, SUPPLEMENT, () => true);
   const edition = (name: string, source: string, tbl: string) => vis[tbl]?.[`${name}|${source}`]?.edition ?? undefined;
   const real = (r: J) => r.owes.some((o: string[]) => o.length) || r.counts.some((c: J) => Object.keys(c).length) || r.first.length;
   return {

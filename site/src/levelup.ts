@@ -5,9 +5,9 @@
  */
 import { CLASS_NAMES, MAX_LEVEL, nextOpen, owedKeys, owedLine, presetFor } from "./preset.ts";
 import type { Edition } from "./preset.ts";
+import { tableFor } from "./ghost.ts";
 import { classSequence, parse } from "../../src/dndpaste.ts";
 
-const SOURCE: Record<Edition, string> = { "2014": "PHB", "2024": "XPHB" };
 const CLASSES = /^Classes:[ \t]*(.*?)[ \t]*$/m;
 const RUN = /^(.+?)\s+(\d+)$/;
 
@@ -15,7 +15,9 @@ export interface Run { ref: string; name: string; levels: number }
 export interface LevelUp { text: string; cursor: number; level: number; ref: string }
 
 const bare = (ref: string) => ref.replace(/\|.*$/, "").trim();
-const same = (a: string, b: string) => bare(a).toLowerCase() === bare(b).toLowerCase();
+const sourceOf = (ref: string) => (ref.includes("|") ? ref.slice(ref.lastIndexOf("|") + 1).trim().toLowerCase() : "");
+/** The same class: the same name, and the same book when both are written with one (`Paladin|WoW` is not `Paladin|XPHB`, D376). */
+const same = (a: string, b: string) => bare(a).toLowerCase() === bare(b).toLowerCase() && (!sourceOf(a) || !sourceOf(b) || sourceOf(a) === sourceOf(b));
 
 /** The build's edition from `Rules:` (2024 when it has none). */
 export function editionOf(text: string): Edition {
@@ -44,13 +46,24 @@ export function nextLevel(text: string): number | null {
   return n <= MAX_LEVEL ? n : null;
 }
 
-/** How a class is written: as `Classes:` writes it, else `Name|XPHB` / `Name|PHB` for a class the table knows. */
+const bundled = (name: string) => CLASS_NAMES.some((c) => c.toLowerCase() === bare(name).toLowerCase());
+
+/**
+ * How a class is written (D376): as `Classes:` writes it; a class that isn't bundled and has no book there takes the
+ * one a level header gives it (`Classes: Demon Hunter 3` under `L1 Demon Hunter|WoW`). Else as given with its book;
+ * else, for a bare name, the table's `Name|BOOK`: a bundled class by the edition's book (`Name|XPHB` / `Name|PHB`),
+ * else a class of yours.
+ */
 export function classRef(text: string, cls: string): string {
-  const run = classRuns(text)?.find((r) => same(r.ref, cls));
-  if (run) return run.ref;
-  if (cls.includes("|")) return cls.trim();
-  const known = CLASS_NAMES.find((c) => c.toLowerCase() === cls.trim().toLowerCase());
-  return known ? `${known}|${SOURCE[editionOf(text)]}` : cls.trim();
+  const c = cls.trim();
+  const run = classRuns(text)?.find((r) => same(r.ref, c));
+  const header = () => (bundled(c) ? undefined : headers(text.split("\n")).find((h) => same(h.ref, c) && sourceOf(h.ref))?.ref);
+  if (run) return sourceOf(run.ref) ? run.ref : header() ?? run.ref;
+  if (sourceOf(c)) return c;
+  const h = header();
+  if (h) return h;
+  const p = tableFor({ name: c, source: null }, editionOf(text));
+  return p ? `${p.name}|${p.source}` : c;
 }
 
 /** The `cls` level that level `n` is: one past the levels before `n` that read as `cls` (inside the total), else one past its run. */
@@ -74,8 +87,11 @@ export function lensOffer(text: string): { level: number; inside: boolean; class
   const here = inside ? readLevels(text)[n - 1] : null;
   const first = here ? runs.find((r) => same(r.ref, here)) : undefined;
   const others = runs.slice(-2).filter((r) => r !== first);
-  const refs = (first ? [first, ...others.slice(-1)] : others).map((r) => r.ref);
-  return { level: n, inside, classes: refs.map((ref) => ({ ref, name: bare(ref), level: classLevelAt(text, runs, n, ref) })) };
+  const refs = (first ? [first, ...others.slice(-1)] : others).map((r) => classRef(text, r.ref));
+  // D377: a class of yours that shares its name with another on offer says its book (`Paladin (WoW) 3`).
+  const twin = (ref: string) => refs.filter((x) => bare(x).toLowerCase() === bare(ref).toLowerCase()).length > 1;
+  return { level: n, inside, classes: refs.map((ref) => ({ ref, name: twin(ref) && sourceOf(ref) ? `${bare(ref)} (${ref.slice(ref.lastIndexOf("|") + 1).trim()})` : bare(ref),
+    level: classLevelAt(text, runs, n, ref) })) };
 }
 
 /**
@@ -94,10 +110,11 @@ export function levelUp(text: string, cls: string): LevelUp | null {
   const k = classLevelAt(text, runs, n, ref);
   const next = run ? runs.map((r) => (r === run ? { ...r, levels: Math.max(r.levels, k) } : r)) : [...runs, { ref, name: bare(ref), levels: 1 }];
   const line = `Classes: ${next.map((r) => `${r.ref} ${r.levels}`).join(" / ")}`;
-  const known = CLASS_NAMES.find((c) => c.toLowerCase() === bare(ref).toLowerCase());
-  const keys = known ? owedKeys(editionOf(text), known, k, n) : [];
+  // D376: the class's own table, by the book it is written with (a class of yours too); a bare name by the edition.
+  const ed = editionOf(text);
+  const p = sourceOf(ref) ? presetFor(ref, ed) : tableFor({ name: ref, source: null }, ed);
+  const keys = p ? owedKeys(ed, `${p.name}|${p.source}`, k, n) : [];
   const head = text.replace(CLASSES, line).replace(/\s+$/, "");
-  const p = known ? presetFor(known, editionOf(text)) : undefined;
   const block = [`L${n} ${ref}`, ...keys.map((key) => owedLine(p, k, key))];
   const out = `${head}\n\n${block.join("\n")}\n`;
   const at = head.length + 2;
@@ -112,9 +129,9 @@ const LEVEL = /^L([1-9]\d*)\s+(.+?)\s*$/;
 function headers(lines: readonly string[]): { i: number; n: number; name: string; ref: string }[] {
   return lines.flatMap((x, i) => { const m = LEVEL.exec(x.trim()); return m ? [{ i, n: Number(m[1]), name: bare(m[2]), ref: m[2] }] : []; });
 }
-/** The class each level reads as (the reading rule, D49), 1-based by index; null where it can't tell. */
+/** The class each level reads as (the reading rule, D49), 1-based by index, with its book when written; null where it can't tell. */
 function readLevels(text: string): (string | null)[] {
-  return classSequence(parse(text)).levels.map((r) => r?.name ?? null);
+  return classSequence(parse(text)).levels.map((r) => (r ? (r.source ? `${r.name}|${r.source}` : r.name) : null));
 }
 /** `Classes:` as totals, one run per class (`Wizard 6 / Fighter 2`); null for runs that repeat a class (cumulative). */
 function totals(text: string): Run[] | null {
