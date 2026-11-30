@@ -171,10 +171,10 @@ ids D380–D389). Both touch `site/src/yours.ts`: site-b merges second and keeps
 - [ ] T10.1 Gear (or any key) after a scores list no longer opens the Ability scores menu (`acScore` reset in `ac.ts`) · Done when: regression test, site tests.
 - [ ] T10.2 /sources has "Go back" to the build; returning keeps the build loaded, no Restore offer · Done when: built, site tests, /ui-review approved.
 - [ ] T10.3 Classes from your own sources (Demon Hunter, `WoW`) in both Start a build pickers, laid out like a table class · Done when: tested with the WoW homebrew file, site tests, /ui-review approved.
-- [ ] T10.4 Group by: Book, Source, Kind chips, each on/off, drag to order, flat when all off · Done when: built, site tests, /ui-review approved (phone too).
-- [ ] T10.5 Homebrew tag on add (unknown code or homebrew repo link) with a per-book switch · Done when: built, site tests.
-- [ ] T10.6 Search field (name, code) + tag chips + Turn all on/off · Done when: built, site tests, /ui-review approved.
-- [ ] T10.7 Optional GitHub token, browser only, sent only to api.github.com; rate-limit message names it · Done when: built, site tests, fresh-eyes on token handling.
+- [x] T10.4 ✅ 2026-11-30 (site-b, /ui-review r1–r2 approved) Group by: Book, Source, Kind chips, each on/off, drag to order, flat when all off · Done when: built, site tests, /ui-review approved (phone too).
+- [x] T10.5 ✅ 2026-11-30 (site-b, /ui-review r1–r2 approved) Homebrew tag on add (unknown code or homebrew repo link); the per-book switch was removed in review (D382) · Done when: built, site tests.
+- [x] T10.6 ✅ 2026-11-30 (site-b, /ui-review r1–r2 approved) Search field (name, code) + tag chips + Turn all on/off · Done when: built, site tests, /ui-review approved.
+- [x] T10.7 ✅ 2026-11-30 (site-b, /ui-review r1–r2 approved) Optional GitHub token, browser only, sent only to api.github.com; rate-limit message names it · Done when: built, site tests, fresh-eyes on token handling.
 
 ### Later
 - My-spellbook export (was M3, L5.5 / A-03): copy `dist/dndpaste.umd.cjs`, `levelGains`/`timelinePicks` → AST → `emit`. Moved here by D74: My Spellbook went independent (cf-D1986), so it is that repo's call (ms-D176).

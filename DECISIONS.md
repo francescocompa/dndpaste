@@ -448,6 +448,7 @@ Built in caa63f7 (library, checker, CLI, SPEC), 7d7196c (README), 30480f7 (guide
 ## Notes after 0.12.0 (2026-11-29) — mechanism: Francesco's notes in chat at /start, a read-only diagnosis, then AskUserQuestion, 1 round (4 questions), overseer
 
 - **D371 — His eight notes after 0.12.0 become M10, in two workers; the four open calls are settled. DECIDED (2026-11-29).**
+  *AMENDED → D382 (2026-11-30):* no Homebrew switch per book.
   Fix-now (site-a, ids D372–D379): the Gear line opening the Ability scores menu (`acScore` survives the key and name
   paths in `ac.ts`); a "Go back" from /sources to the build, with the build kept loaded instead of offered as a Restore;
   classes from your own sources (Demon Hunter in `WoW`) in the Start a build pickers, top and bottom, laid out like a
@@ -470,3 +471,55 @@ Built in caa63f7 (library, checker, CLI, SPEC), 7d7196c (README), 30480f7 (guide
   listings), or CDN plus token.
   *Amends:* D253, D267 (the Book/Source lens and the Kinds switch). D103 and D160 stand: the UI never names 5etools.
   *Enforced by:* PLAN M10.
+- **D380 — Group by is three chips, Book, Source and Kind; every row's switch acts on what the row covers. DECIDED (2026-11-30).**
+  Each chip is on or off and is dragged (or Shift + arrows) to set the nesting order; the choice is kept in this browser
+  (`dndpaste.sources.group`), and the old lens and Kinds switch carry over as chips. What is off is stored as
+  `source|BOOK|kind` keys with `*` for any; turning part of a wider key on splits it into narrower ones. The old
+  `offBooks` / `offPairs` are still read and written empty.
+  *Raw note:* "rework the group by tools: all three (book, source, kind) becomes viable grouping options and can be always
+  applied all; dragging and sorting them could change the grouping order"; /ui-review r1 approved (desktop and phone,
+  nesting, the split switch).
+  *Rejected:* a separate stored switch per grouping (the same book would be off in one view and on in another).
+  *Amends:* D253, D267. *Enforced by:* `site/test/sources.test.ts` (D380 tests).
+- **D381 — With all three chips off the list is flat: one row per source, book and kind. DECIDED (2026-11-30).**
+  Under Book the categories always show; a source at the top level keeps its own switch, Check now and Remove, and a
+  source row lower down is only a switch.
+  *Raw note:* r1 "Unclear, not sure what feedback this is related to"; r2 approved with the card rewritten.
+  *Rejected:* one row per book when all are off (it is already what Book alone shows). *Enforced by:*
+  `site/test/sources.test.ts`.
+- **D382 — A book is tagged Homebrew automatically, and there is no switch per book for now. DECIDED (2026-11-30).**
+  Homebrew: a code the site's book list doesn't know, a Homebrew-type book, or a book from a link whose repository name
+  says homebrew or brew. The tag sets the category and the search tag. Nothing about it is stored.
+  *Raw note:* "Remove it for now" (r1 Revert on the row button); picked "Only the row button".
+  *Rejected:* removing the automatic tag and the Homebrew search tag too; the built per-book switch (removed; in git
+  history at 597b0f5 if it comes back).
+  *Amends:* D371. *Enforced by:* `site/test/sources.test.ts` (D382: no button on a book row).
+- **D383 — One search field matches a book's title or code, with tag chips and Turn all on / off. DECIDED (2026-11-30).**
+  Every word must match. Tags Core, Official, Homebrew, Setting, UA: with several on, any of them. Official leaves out
+  Unearthed Arcana and Homebrew. Words and tags combine; the two buttons act on the books found.
+  *Raw note:* "there should be a way to search a book in sources to single it out and turn it off or on, or even search
+  some shared property (ex. core, or homebrew)"; r1 approved.
+  *Rejected:* a book needing every tag that is on (the tags rarely overlap). *Enforced by:* `site/test/sources.test.ts`.
+- **D384 — Open and folded rows are remembered separately while searching and while browsing. DECIDED (2026-11-30).**
+  A search opens the rows it found without disturbing the browsing view.
+  *Rejected:* one shared state (a search would leave the list unfolded). *Enforced by:* `site/test/sources.test.ts`.
+- **D385 — An optional GitHub token, kept in this browser only, lifts the hourly limit. DECIDED (2026-11-30).**
+  Stored in localStorage (`dndpaste.github.token`), sent only as `Authorization` to `https://api.github.com`, never to
+  the raw-file host or this site, never across a redirect: a moved repository is read once more without it. A pasted
+  link whose part decodes to `.`, `..`, nothing or something with `/` is refused. The field sits outside the link's
+  form; no message holds the token; messages name where the field is. Known, accepted: a moved repository costs one
+  unsigned call per listing, and a GitHub pace refusal with no `retry-after` reads as a token refusal.
+  *Raw note:* "can we exclude my device from the limits safely?"; picked "Optional token, browser only"; fresh-eyes
+  passed (2026-11-29, after fixes); r1 approved, "I think we can remove this message" then "Ignore it".
+  *Rejected:* a CDN mirror (D371); following redirects with the token; failing moved repositories while a token is saved.
+  *Enforced by:* `site/test/sources.test.ts` (D385 tests), the CSP's `connect-src`.
+- **D386 — A GitHub folder's changed subfolders are listed in one recursive call. DECIDED (2026-11-30).**
+  One call per subfolder spent 45 of the 60 hourly reads on his homebrew link; now an add is two. A listing GitHub cuts
+  short falls back to one call per changed subfolder.
+  *Raw note:* "the homebrew 5etools repo doesn't respond and now returns a hourly limit for github message".
+  *Rejected:* one call per subfolder. *Enforced by:* `site/test/sources.test.ts` (D249/D386).
+- **D387 — File downloads are retried, every request has a time limit, and messages say what happened. DECIDED (2026-11-30).**
+  Three tries on a dropped connection, a 429 or a server error; 30 s a request; a file GitHub sent that the page can't
+  read is said as that. API listing calls are not retried (each costs a read; the next visit checks again).
+  *Raw note:* "the homebrew 5etools repo doesn't respond".
+  *Rejected:* one "GitHub didn't answer" for every failure. *Enforced by:* `site/test/sources.test.ts` (D385, D387).
