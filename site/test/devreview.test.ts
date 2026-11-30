@@ -19,7 +19,9 @@ test("ui-review: a loopback origin adds the script tag and widens the CSP for it
   assert.match(body, /<script src="http:\/\/127\.0\.0\.1:4340\/ui-review\.js\?p=dndpaste" async><\/script>\n<\/head>/);
   const csp = res.headers.get("Content-Security-Policy") ?? "";
   assert.match(csp, /script-src 'self' http:\/\/127\.0\.0\.1:4340;/);
-  assert.match(csp, /frame-ancestors 'none'/);
+  // The kit's phone frame loads the page in a frame of its own: same origin only, and only in this dev mode.
+  assert.match(csp, /frame-src 'self' http:\/\/127\.0\.0\.1:4340; frame-ancestors 'self';/);
+  assert.match(CSP, /frame-ancestors 'none'/);
 });
 
 test("ui-review: non-HTML responses are never touched", async () => {

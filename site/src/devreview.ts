@@ -1,6 +1,8 @@
 /**
  * Dev only: the /ui-review overlay (Francesco's review kit). With `UI_REVIEW` set in `.dev.vars` (gitignored, never
- * deployed) to the kit server's origin, HTML pages gain its script tag and a CSP that lets it load. Only a loopback
+ * deployed) to the kit server's origin, HTML pages gain its script tag and a CSP that lets it load and lets the page
+ * frame itself (the kit's phone and tablet frames).
+ * Only a loopback
  * http origin is accepted, so a stray setting in production cannot load a script from anywhere else. Unset = the
  * response passes through untouched.
  */
@@ -21,7 +23,7 @@ export async function withUiReview(res: Response, setting: string | undefined): 
   h.set(
     "Content-Security-Policy",
     `default-src 'self'; script-src 'self' ${o}; style-src 'self' 'unsafe-inline' ${o}; img-src 'self' data: blob: ${o}; ` +
-      `connect-src ${CONNECT_SRC} ${o}; frame-src ${o}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      `connect-src ${CONNECT_SRC} ${o}; frame-src 'self' ${o}; frame-ancestors 'self'; base-uri 'none'; form-action 'self'`,
   );
   return new Response(body, { status: res.status, headers: h });
 }
