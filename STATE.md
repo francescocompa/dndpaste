@@ -1,6 +1,6 @@
 # STATE — dndpaste
 
-## TL;DR (2026-11-30 · main e0292f3 · read 116k, healthy)
+## TL;DR (2026-11-30 · main fcd88cc · read 121k, over: DECISIONS.md is 57%, /clean)
 - **State:** 0.12.0 released and deployed (2026-11-22). M10 (D371: Francesco's notes after 0.12.0) is built on two unmerged
   branches, each reviewed and green: `claude/cranky-hodgkin-ccc041` (46dedaf: site-a + site-a2, T10.1–T10.3, D372–D378) and
   `claude/jovial-kowalevski-06dafc` (78eab8b: site-b + site-b2, T10.4–T10.7, D380–D387; D382 drops the per-book Homebrew switch).

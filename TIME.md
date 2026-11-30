@@ -1,5 +1,10 @@
 # Time log
 
+## 2026-11-29
+- 14:42–10:27 (Nov 30) — M10 scoping and workers ⚑ spans Nov 30, not counted in day total
+
+**Day total: 0h00m**
+
 ## 2026-11-22
 - 10:19–13:03 (2h44m) — M9 scoping, workers and merges
 
